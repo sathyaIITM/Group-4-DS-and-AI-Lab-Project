@@ -605,6 +605,11 @@ def review_intent(
         return intent
     if intent.missing_slot == "category":
         return intent.model_copy(update={"action": "clarify"})
+    if intent.missing_slot == "place" and intent.place_mentions:
+        # Milestone 6, B1: a place the intent step could not find ("Delhi" on the sub-division
+        # table, "UP", "the five southern States") is left to the resolver, which maps it or
+        # asks (rules D6, D6c, D6d, S3). The intent step does not decide coverage of a place.
+        return intent.model_copy(update={"action": "answer", "missing_slot": None, "reason": None})
     if intent.missing_slot == "period" and not _rainfall(table):
         mentions = list(intent.period_mentions)
         phrase = now_phrase(question)

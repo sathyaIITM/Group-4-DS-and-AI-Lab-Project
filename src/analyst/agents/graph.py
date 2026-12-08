@@ -175,10 +175,25 @@ def should_widen(state: AnalystState) -> bool:
     return bool(intent.catalogue_dataset_id)
 
 
+def _same_error_twice(state: AnalystState) -> bool:
+    """Retry cap (Milestone 6, B6): the last two attempts failed validation with the same error.
+
+    The validator appends a checked copy of each attempt, so the latest record per attempt
+    number is the one that counts."""
+    latest = list({attempt.attempt: attempt for attempt in state.sql}.values())[-2:]
+    return (
+        len(latest) == 2
+        and not any(attempt.valid for attempt in latest)
+        and latest[0].error_class == latest[1].error_class != "none"
+    )
+
+
 def after_sql_validation(state: AnalystState) -> str:
     """Execute valid SQL, else repair or regenerate it within the limits."""
     if state.validation_result == "valid":
         return "execute_read_only_duckdb"
+    if _same_error_twice(state):
+        return "report_system_failure"
     if state.counters.sql_repairs < state.config.limits.max_sql_repairs:
         return "bounded_sql_repair"
     return "report_system_failure"

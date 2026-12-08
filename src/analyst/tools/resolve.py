@@ -12,6 +12,7 @@ from analyst.contracts.common import Assumption, IndicatorRef, Place
 from analyst.contracts.intent import QueryIntent
 from analyst.contracts.plan import InterpretationPlan, UnresolvedSlot
 from analyst.tools.codelists import codelist
+from analyst.tools.reference_data import match_abbreviation, match_region
 from analyst.tools.periods import (
     _year_type,
     is_now_mention,
@@ -99,6 +100,38 @@ def _state_qualifiers(
             if mention in qualified:
                 break
     return qualified
+
+
+def _region_members(
+    members: Sequence[str], dataset_id: str, levels: Sequence[str], refs: Mapping[str, Any], db: Any
+) -> tuple[list[Place], list[str]]:
+    """Places of the table for each State of a region (rule D6d), and the States it lacks.
+
+    A member is found at a level of the table, as the sub-divisions that cover it (IMD), or as
+    a State filter on a finer table, in that order."""
+    held: list[Place] = []
+    lacking: list[str] = []
+    filters = [f for level in levels for f in FILTER_LEVELS.get(level, ()) if f not in levels]
+    for member in members:
+        found = [
+            r.place
+            for level in levels
+            if (r := resolve_place(member, dataset_id, level, refs, db)).place is not None
+        ][:1]
+        if not found and "subdivision" in levels:
+            found = _subdivisions_of(member, dataset_id, refs, db)[0]  # all covering ones
+        if not found:
+            found = [
+                r.place
+                for level in dict.fromkeys(filters)
+                if (r := resolve_filter_place(member, dataset_id, level, refs, db)).place
+                is not None
+            ][:1]
+        if found:
+            held.extend(found)
+        else:
+            lacking.append(member)
+    return held, lacking
 
 
 def _subdivisions_of(
@@ -236,6 +269,25 @@ def resolve_plan(
             if intent.all_places_level
             else [str(level) for level in dataset.get("geo_levels", [])]
         )
+        if (region_match := match_region(mention)) is not None:
+            region = region_match.region
+            if region is None:
+                # Not fixed by an official list or a count: offer the candidate lists (D6d).
+                unresolved.append(
+                    UnresolvedSlot(
+                        slot="place",
+                        mention=mention,
+                        options=[r.name for r in region_match.candidates][:6],
+                    )
+                )
+                continue
+            held, lacking = _region_members(region.members, dataset_id, levels, refs, db)
+            places.extend(held)
+            note = f"{mention} is read as {region.name}: {', '.join(region.members)}."
+            if lacking:
+                note += f" The table has no rows for {', '.join(lacking)}."
+            assumptions.append(Assumption(code="REGION", text=note))
+            continue
         resolutions = [
             resolve_place(mention, dataset_id, level, refs, db, state=qualifiers.get(mention))
             for level in levels
@@ -267,7 +319,13 @@ def resolve_plan(
             continue
         place = matches[0]
         asked = split_qualifier(mention)[0]
-        if (
+        abbreviation = match_abbreviation(asked)
+        if abbreviation is not None and abbreviation.canonical is not None:
+            # "UP" is read as Uttar Pradesh, and the answer says so (rule D6c).
+            assumptions.append(
+                Assumption(code="ABBREVIATION", text=f"{asked} is read as {place.name}.")
+            )
+        elif (
             place.match == "alias"
             and compact(place.name) != compact(asked)
             and place.level

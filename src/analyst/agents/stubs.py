@@ -226,8 +226,16 @@ def _sql(kind: str) -> Callable[[AnalystState, Any], dict[str, Any]]:
 
 
 def _validate(state: AnalystState, value: Any) -> dict[str, Any]:
-    """Stub SQL validation node update with the scripted result."""
-    return {"validation_result": str(value)}
+    """Stub SQL validation node update with the scripted result.
+
+    ``"invalid:<error class>"`` also marks the last attempt invalid with that class."""
+    result, _, error_class = str(value).partition(":")
+    if not error_class or not state.sql:
+        return {"validation_result": result}
+    last = state.sql[-1].model_copy(
+        update={"valid": False, "error_class": error_class, "error": f"stub {error_class}"}
+    )
+    return {"validation_result": result, "sql": [last]}  # appended, as the real node does
 
 
 def _execute(state: AnalystState, value: Any) -> dict[str, Any]:
