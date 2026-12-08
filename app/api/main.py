@@ -93,6 +93,19 @@ def badge_display(state: Any) -> dict[str, Any]:
     return {"badge_label": DISPLAY_LABELS[badge], "badge_reasons": reasons}
 
 
+def provenance_display(state: Any) -> dict[str, Any]:
+    """The provenance report of an answered turn, as JSON and as Markdown for download."""
+    from analyst.evidence.provenance import render_markdown
+
+    report = getattr(state, "provenance", None)
+    if report is None:
+        return {"provenance": None, "provenance_markdown": None}
+    return {
+        "provenance": report.model_dump(mode="json"),
+        "provenance_markdown": render_markdown(report),
+    }
+
+
 def reply_payload(state: Any) -> dict[str, Any]:
     """The reply for the browser, from the final state only (no new figures)."""
     from analyst.agents.memory import ConversationMemory
@@ -121,6 +134,8 @@ def reply_payload(state: Any) -> dict[str, Any]:
             else None
         ),
         "evidence": None,
+        # Evidence and Data Provenance Report (Milestone 6): JSON and Markdown, built by code.
+        **provenance_display(state),
         "llm_calls": len(records),
         "cost_usd_est": round(sum(r.cost_usd_est or 0.0 for r in records), 5),
         "trace": [e.stage for e in state.events if e.stage],
