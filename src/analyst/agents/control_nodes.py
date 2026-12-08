@@ -557,7 +557,7 @@ def provenance_of(state: AnalystState) -> ProvenanceReport | None:
         return None
     try:
         return build_provenance(state.evidence, state, published_catalogue())
-    except Exception:  # noqa: BLE001 - the report must never fail the answer
+    except Exception:
         logging.getLogger(__name__).exception("provenance report not built for %s", state.run_id)
         return None
 

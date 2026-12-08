@@ -495,13 +495,14 @@ def comparison_query(plan: InterpretationPlan, columns: set[str]) -> tuple[str, 
     direction = "ASC" if plan.order == "asc" else "DESC"
     if not re.fullmatch(r"obs_[a-z][a-z0-9_]*", plan.obs_table):
         raise ValueError("invalid observation table name")
-    sql = (
-        f"SELECT {', '.join(select)} FROM {plan.obs_table}"
-        + (" WHERE " + " AND ".join(where) if where else "")
-        + f" ORDER BY value {direction} NULLS LAST, {dimension}"
-        + f" LIMIT {MAX_COMPARISON_ROWS + 1}"
-    )
-    return sql, dimension
+    # Identifiers are the table's own columns and a validated table name; values are quoted by
+    # plan_filters; the query is run through the read-only SQL guard.
+    clauses = [f"SELECT {', '.join(select)} FROM {plan.obs_table}"]  # noqa: S608
+    if where:
+        clauses.append("WHERE " + " AND ".join(where))
+    clauses.append(f"ORDER BY value {direction} NULLS LAST, {dimension}")
+    clauses.append(f"LIMIT {MAX_COMPARISON_ROWS + 1}")
+    return " ".join(clauses), dimension
 
 
 def build_comparison(
@@ -582,7 +583,7 @@ def build_provenance(
     gaps: list[str] = []
     try:
         summary: QualitySummary | None = summarise_quality(plan, processed)
-    except Exception as error:  # noqa: BLE001 - a missing part is reported, never raised
+    except Exception as error:
         summary = None
         gaps.append(f"quality summary not built: {error}")
     comparison = None
@@ -595,7 +596,7 @@ def build_provenance(
                 comparison = build_comparison(plan, bundle.result.rows, database)
             finally:
                 database.close()
-        except Exception as error:  # noqa: BLE001 - a missing part is reported, never raised
+        except Exception as error:
             gaps.append(f"comparison table not built: {error}")
     numbers = _numbers(state)
     if numbers is None:
@@ -624,14 +625,16 @@ def build_provenance(
 # --- Markdown --------------------------------------------------------------------------------
 
 
-def _table(columns: Sequence[str], rows: Sequence[Sequence[Any]], marks: Sequence[bool] = ()) -> str:
+def _table(
+    columns: Sequence[str], rows: Sequence[Sequence[Any]], marks: Sequence[bool] = ()
+) -> str:
     def cell(value: Any) -> str:
         return "" if value is None else str(value).replace("|", "\\|")
 
     head = [*(["in answer"] if marks else []), *columns]
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for index, row in enumerate(rows):
-        mark = (["yes" if marks[index] else ""] if marks else [])
+        mark = ["yes" if marks[index] else ""] if marks else []
         lines.append("| " + " | ".join([*mark, *(cell(v) for v in row)]) + " |")
     return "\n".join(lines)
 
@@ -656,7 +659,7 @@ def render_markdown(report: ProvenanceReport) -> str:
         "- Area: "
         + (
             "; ".join(
-                p.name if p.requested == p.name else f"{p.name} (asked as \"{p.requested}\")"
+                p.name if p.requested == p.name else f'{p.name} (asked as "{p.requested}")'
                 for p in scope.places
             )
             or (f"every {scope.all_places_level}" if scope.all_places_level else "not named")
@@ -708,7 +711,7 @@ def render_markdown(report: ProvenanceReport) -> str:
         out += [f"- {flag}: {text}" for flag, text in q.flag_explanations.items()]
         out += [
             f"- Flagged: {f.place}, {f.period}, {f.indicator_id}: {f.flag}"
-            + (f" (published as \"{f.published_text}\")" if f.published_text else "")
+            + (f' (published as "{f.published_text}")' if f.published_text else "")
             for f in q.flagged_rows
         ]
         if q.missing_places:
@@ -739,7 +742,7 @@ def render_markdown(report: ProvenanceReport) -> str:
             else:
                 where = f"recomputed: {item.formula}"
             extra = f" ({item.conversion})" if item.conversion else ""
-            out.append(f"- \"{item.text}\": {where}{extra}")
+            out.append(f'- "{item.text}": {where}{extra}')
     if report.gaps:
         out += ["", "## Parts not available"] + [f"- {g}" for g in report.gaps]
     return "\n".join(out) + "\n"

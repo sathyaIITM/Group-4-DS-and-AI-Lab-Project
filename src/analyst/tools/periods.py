@@ -240,7 +240,8 @@ def resolve_period(
     if july_june_table(types, start_month) and (convention := other_year_convention(text)):
         # Rule E10: an April-March or January-December year on a July-June table is asked,
         # with the two survey years it overlaps as options; never mapped to one of them.
-        return PeriodResolution(status="unresolved", options=overlapping_july_june_years(convention))
+        options = overlapping_july_june_years(convention)
+        return PeriodResolution(status="unresolved", options=options)
     if lower in {"latest", "last year"}:
         # Latest requires querying the data; catalogue metadata alone cannot prove completeness.
         labels = entry.get("latest_periods", {})

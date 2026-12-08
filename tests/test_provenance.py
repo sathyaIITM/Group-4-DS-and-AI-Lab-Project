@@ -48,7 +48,9 @@ def _year(label: str, start: int) -> PeriodWindow:
 
 
 def _kerala() -> Place:
-    return Place(requested="Kerala", level="state", code="state:kerala", name="Kerala", match="exact")
+    return Place(
+        requested="Kerala", level="state", code="state:kerala", name="Kerala", match="exact"
+    )
 
 
 def _plan(**changes: Any) -> InterpretationPlan:
@@ -97,7 +99,11 @@ def _narration(text: str) -> dict[str, Any]:
                 claims=[
                     Claim(
                         text=text,
-                        numbers=[NumberRef(text="x", cell=CellRef(row=0, column="value"), derived_id=None)],
+                        numbers=[
+                            NumberRef(
+                                text="x", cell=CellRef(row=0, column="value"), derived_id=None
+                            )
+                        ],
                     )
                 ],
             )
@@ -175,13 +181,13 @@ def test_an_answered_lookup_carries_a_full_report() -> None:
 @needs_data
 @pytest.mark.usefixtures("agent_cwd")
 def test_a_ranking_carries_the_state_wise_comparison_table() -> None:
-    plan = _plan(
-        places=[], all_places_level="state", operation="ranking", order="desc", limit=1
-    )
+    plan = _plan(places=[], all_places_level="state", operation="ranking", order="desc", limit=1)
 
     def narrate(state: AnalystState) -> dict[str, Any]:
         name, _, value = state.result.rows[0] if state.result else ("", "", None)
-        return _narration(f"{name} had the highest unemployment rate in 2021-22, at {value} per cent.")
+        return _narration(
+            f"{name} had the highest unemployment rate in 2021-22, at {value} per cent."
+        )
 
     state = _run(plan, RANKING_SQL, narrate, "Which State had the highest unemployment in 2021-22?")
     assert state.outcome == "answered"
@@ -203,7 +209,9 @@ def test_a_derived_change_carries_its_formula_and_input_cells() -> None:
         periods=[_year("2018-19", 2018), _year("2021-22", 2021)],
         operation="change",
         derivations=[
-            DerivationRequest(op="pct_change", args={"from_period": "2018-19", "to_period": "2021-22"})
+            DerivationRequest(
+                op="pct_change", args={"from_period": "2018-19", "to_period": "2021-22"}
+            )
         ],
     )
 

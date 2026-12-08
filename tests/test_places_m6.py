@@ -84,8 +84,10 @@ def test_an_unambiguous_abbreviation_maps_and_the_mapping_is_stated(tmp_path: Pa
     plan = _plan(["UP"], _state_db(tmp_path))
     assert [p.name for p in plan.places] == ["Uttar Pradesh"]
     assert not plan.unresolved
-    assert any(a.code == "ABBREVIATION" and "UP is read as Uttar Pradesh" in a.text
-               for a in plan.assumptions)
+    assert any(
+        a.code == "ABBREVIATION" and "UP is read as Uttar Pradesh" in a.text
+        for a in plan.assumptions
+    )
 
 
 def test_two_abbreviations_in_one_question_map_each(tmp_path: Path) -> None:

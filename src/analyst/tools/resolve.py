@@ -12,7 +12,6 @@ from analyst.contracts.common import Assumption, IndicatorRef, Place
 from analyst.contracts.intent import QueryIntent
 from analyst.contracts.plan import InterpretationPlan, UnresolvedSlot
 from analyst.tools.codelists import codelist
-from analyst.tools.reference_data import match_abbreviation, match_region
 from analyst.tools.periods import (
     _year_type,
     is_now_mention,
@@ -31,6 +30,7 @@ from analyst.tools.places import (
     resolve_place,
     split_qualifier,
 )
+from analyst.tools.reference_data import match_abbreviation, match_region
 
 # The total of an area or sector breakdown, used when the question names none (design D1-D8:
 # defaults are applied by code and stated in the answer).

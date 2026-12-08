@@ -62,7 +62,9 @@ def test_only_july_june_tables_are_affected() -> None:
     assert not july_june_table({"month", "calendar_year"}, None)
 
 
-@pytest.mark.parametrize("mention", ["FY 2020-21", "calendar year 2020", "April 2020 to March 2021"])
+@pytest.mark.parametrize(
+    "mention", ["FY 2020-21", "calendar year 2020", "April 2020 to March 2021"]
+)
 def test_an_explicit_year_on_the_plfs_table_is_asked(mention: str) -> None:
     resolution = resolve_period(mention, "plfs", CATALOGUE)
     assert resolution.status == "unresolved"

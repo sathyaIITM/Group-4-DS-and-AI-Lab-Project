@@ -94,9 +94,10 @@ def test_badge_probability_reads_the_fitted_table(tmp_path: Path) -> None:
 
 
 def test_api_shows_a_label_and_reasons_but_no_probability() -> None:
+    from app.api.main import badge_display
+
     from analyst.agents.state import AnalystState, RunConfig
     from analyst.contracts import ConfidenceResult, NumberCheck
-    from app.api.main import badge_display
 
     confidence = ConfidenceResult(probability=0.9, badge="verified", inputs={})
     numbers = NumberCheck(passed=True, matched=[], unmatched=[], unit_or_direction_errors=[])
