@@ -16,6 +16,7 @@ from analyst.agents.state import AnalystState
 from analyst.contracts import (
     Assumption,
     CellRef,
+    ConfidenceResult,
     DerivedValue,
     InterpretationPlan,
     NumberCheck,
@@ -36,6 +37,16 @@ from analyst.tools.calc import (
 from analyst.tools.checks import NOT_IN_RESULT, run_result_checks, verify_numbers
 from analyst.tools.claims import check_claims
 from analyst.tools.codelists import codelist
+from analyst.tools.confidence import (
+    BadgeInputs,
+    asks_for_change,
+    asks_for_ranking,
+    assign_badge,
+    badge_probability,
+    flagged_row_count,
+    lowest_probability,
+    states_direction,
+)
 from analyst.tools.numbers import Evidence
 from analyst.tools.periods import is_now_mention, now_phrase
 from analyst.tools.resolve import resolve_plan, total_value
@@ -422,6 +433,42 @@ def _coverage_ranges(state: AnalystState, deps: ToolNodeDependencies) -> list[st
     table = deps.catalogue.get(state.plan.dataset_id) or {}
     start, end = str(table.get("coverage_start", ""))[:4], str(table.get("coverage_end", ""))[:4]
     return [f"{start}-{end}"] if start and end else []
+
+
+def badge_inputs(state: AnalystState) -> BadgeInputs:
+    """The facts of the confidence badge, read from the state of an answered turn."""
+    verification = state.verification
+    columns = [column.name for column in state.result.columns] if state.result else []
+    plan = state.plan
+    assumptions = len(plan.assumptions) if plan else 0
+    if plan is not None:
+        assumptions += sum(1 for period in plan.periods if period.default_applied)
+    check_caveats = (
+        sum(1 for outcome in state.checks.outcomes if outcome.failure_class == "caveat")
+        if state.checks
+        else 0
+    )
+    return BadgeInputs(
+        numbers_traced=bool(state.number_check and state.number_check.passed),
+        claims_supported=verification.claims_supported if verification else None,
+        intent_aligned=verification.intent_aligned if verification else None,
+        flagged_rows=flagged_row_count(columns, state.result.rows if state.result else []),
+        check_caveats=check_caveats,
+        assumptions=assumptions,
+        lowest_decision_probability=lowest_probability(
+            [{"probabilities": record.probabilities} for record in state.decision_log]
+        ),
+        change_unanswered=asks_for_change(state.question or "")
+        and not states_direction(state.narration[-1].text if state.narration else "")
+        and not any(
+            t.matched and t.source in {"derived", "recomputed"}
+            for t in (state.number_check.trace if state.number_check else [])
+        ),
+        follow_up=bool(state.intent and state.intent.follow_up),
+        ranking_single_row=asks_for_ranking(state.question or "")
+        and state.result is not None
+        and len(state.result.rows) <= 1,
+    )
 
 
 # Versions in which the claim and intent check runs (v3 and v4 keep the stub, which skips it, so
@@ -1153,7 +1200,31 @@ def make_tool_nodes(deps: ToolNodeDependencies) -> dict[str, NodeFn]:
             ),
         }
 
+    def confidence(state: AnalystState) -> dict[str, Any]:
+        """Assign the confidence badge from the checks, the data flags, the assumptions and the
+        routing confidences (v5 onwards; earlier versions keep "not verified", as before)."""
+        if state.config.version not in CLAIM_CHECK_VERSIONS:
+            result = ConfidenceResult(probability=None, badge="not_verified", inputs={})
+            return {
+                "confidence": result,
+                "events": stage_event(state, "calibrate_end_to_end_confidence", skipped="version"),
+            }
+        inputs = badge_inputs(state)
+        badge, reasons = assign_badge(inputs)
+        result = ConfidenceResult(
+            probability=badge_probability(badge),
+            badge=badge,
+            inputs={k: float(v) for k, v in inputs.as_dict().items() if v is not None},
+        )
+        return {
+            "confidence": result,
+            "events": stage_event(
+                state, "calibrate_end_to_end_confidence", badge=badge, reasons="; ".join(reasons)
+            ),
+        }
+
     return {
+        "calibrate_end_to_end_confidence": confidence,
         "verify_claim_support_and_intent": claim_check,
         "resolve_places_periods_units": resolve,
         "validate_sql_with_sqlglot": validate_sql,

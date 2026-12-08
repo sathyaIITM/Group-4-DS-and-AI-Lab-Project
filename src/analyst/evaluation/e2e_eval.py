@@ -219,6 +219,16 @@ def _case_result(state: Any, item: dict[str, Any]) -> dict[str, Any]:
         # and raw probabilities, escalation, fallback, latency. Used to check Kev's confidence
         # inside the agent (v4) against the gold domain.
         "decisions": [_decision_record(record) for record in state.decision_log],
+        # v5 verification (Milestone 6): claim and intent check, confidence badge, assumptions.
+        "claims_supported": state.verification.claims_supported if state.verification else None,
+        "intent_aligned": state.verification.intent_aligned if state.verification else None,
+        "unsupported_claims": state.verification.unsupported_claims if state.verification else [],
+        "badge": state.confidence.badge if state.confidence else None,
+        "badge_probability": state.confidence.probability if state.confidence else None,
+        "badge_inputs": state.confidence.inputs if state.confidence else {},
+        "assumptions": [a.text for a in state.plan.assumptions] if state.plan else [],
+        "follow_up": bool(state.intent and state.intent.follow_up),
+        "number_trace": [t.model_dump(mode="json") for t in check.trace] if check else [],
         **_interpretation_record(state),
         **gold_fields(item),
     }

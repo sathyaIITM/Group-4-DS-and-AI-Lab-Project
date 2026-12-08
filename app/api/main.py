@@ -34,6 +34,8 @@ from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from analyst import __version__
+from analyst.agents.tool_nodes import CLAIM_CHECK_VERSIONS, badge_inputs
+from analyst.tools.confidence import DISPLAY_LABELS, assign_badge
 
 AGENT_LLM = os.environ.get("AGENT_LLM", "stub")  # "live" spends cloud credit
 AGENT_VERSION = os.environ.get("AGENT_VERSION", "v0")
@@ -83,6 +85,14 @@ def _initial_state(request: AskRequest) -> Any:
     )
 
 
+def badge_display(state: Any) -> dict[str, Any]:
+    """The badge as the user sees it: a plain label and the reasons, no probability (v5)."""
+    if state.confidence is None or state.config.version not in CLAIM_CHECK_VERSIONS:
+        return {"badge_label": None, "badge_reasons": []}
+    badge, reasons = assign_badge(badge_inputs(state))
+    return {"badge_label": DISPLAY_LABELS[badge], "badge_reasons": reasons}
+
+
 def reply_payload(state: Any) -> dict[str, Any]:
     """The reply for the browser, from the final state only (no new figures)."""
     from analyst.agents.memory import ConversationMemory
@@ -102,6 +112,7 @@ def reply_payload(state: Any) -> dict[str, Any]:
         "text": state.response_text,
         "options": list(pending.options) if pending else [],
         "badge": state.confidence.badge if state.confidence else None,
+        **badge_display(state),
         "domain": state.routing.final_domain if state.routing else None,
         "tool": state.routing.final_tool if state.routing else None,
         "chart": (
