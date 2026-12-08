@@ -79,6 +79,7 @@ Set in `.env` (never committed; `.env.example` lists every variable).
 | `DAILY_QUESTION_CAP` | `300` | Questions per day for the whole service, reset at midnight IST (0 = off) |
 | `ACCESS_CODE` | empty | When set, each question needs the header `X-Access-Code`; the page asks for it |
 | `GIT_COMMIT` | set by `deploy.sh` | Commit shown at `/api/status` |
+| `IMAGE_REGISTRY` | empty | On the VM: Artifact Registry path; `deploy.sh` pulls the images CI pushed instead of building |
 
 ## 3. Inputs and outputs
 
@@ -220,30 +221,59 @@ Two GitHub Actions workflows in `.github/workflows/`:
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
 | `ci.yml` | Every push and pull request | Installs the package (CPU-only PyTorch), runs `ruff check src app` and `pytest` (stub agent; tests that need the git-ignored Parquet tables skip themselves). On pull requests it also builds the API and UI images and smoke-tests the API image in stub mode (`/healthz`, `/status`) |
-| `deploy.yml` | Manual (Actions > Deploy > Run workflow), with the ref to deploy | Runs the tests on that ref, connects to the VM over SSH, runs `deployment/deploy.sh <ref>` (fetch, check out, rebuild, restart, wait until `/api/status` reports the new commit), then checks the public URL from outside |
+| `deploy.yml` | Manual (Actions > Deploy > Run workflow), with the ref to deploy | (1) tests on that ref; (2) builds the API and UI images, signs in to Google Cloud through Workload Identity Federation and pushes them to Artifact Registry tagged with the 12-character commit; (3) over SSH, the VM checks out the commit and runs `deployment/deploy.sh`, which pulls exactly those images and restarts the stack, then waits until `/api/status` reports the commit; (4) checks the public URL from outside |
 
-Deployment is manual on purpose: every deployment restarts a VM that spends cloud credit, and the
-milestone deploys a frozen commit, not every push.
+The images that passed CI are the images that run: the VM never builds, and a rollback is a
+deployment of an earlier commit (its images stay in the registry). No service-account key exists
+anywhere: GitHub's short-lived OIDC token is exchanged for a token of the CI service account, which
+may only push to the one repository. Deployment is manual because every deployment restarts a VM
+that spends cloud credit, and the milestone deploys a frozen commit, not every push.
 
-**One-time set-up of the deploy workflow.**
+**Cloud set-up for the pipeline** (laptop, project owner; all free except registry storage):
 
 ```bash
-# 1. A key pair used only by the workflow (laptop):
+PROJECT=<project-id>; NUMBER=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
+REPO=sathyaIITM/Group-4-DS-and-AI-Lab-Project
+CI_SA=analyst-ci-sa@${PROJECT}.iam.gserviceaccount.com
+VM_SA=analyst-vm-sa@${PROJECT}.iam.gserviceaccount.com
+# Registry (storage: first 0.5 GB a month free, then USD 0.10 per GB a month; pulls inside
+# asia-south1 are free)
+gcloud services enable artifactregistry.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+gcloud artifacts repositories create analyst --repository-format=docker --location=asia-south1
+# CI identity: may push to this repository only; the VM may pull from it
+gcloud iam service-accounts create analyst-ci-sa --display-name="Analyst agent CI"
+gcloud artifacts repositories add-iam-policy-binding analyst --location=asia-south1 \
+  --member="serviceAccount:${CI_SA}" --role=roles/artifactregistry.writer
+gcloud artifacts repositories add-iam-policy-binding analyst --location=asia-south1 \
+  --member="serviceAccount:${VM_SA}" --role=roles/artifactregistry.reader
+# Workload Identity Federation: only workflows of this repository may act as the CI account
+gcloud iam workload-identity-pools create github --location=global --display-name="GitHub Actions"
+gcloud iam workload-identity-pools providers create-oidc github-oidc --location=global \
+  --workload-identity-pool=github --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
+  --attribute-condition="assertion.repository=='${REPO}'"
+gcloud iam service-accounts add-iam-policy-binding "$CI_SA" --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/${NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository/${REPO}"
+```
+
+On the VM, add `IMAGE_REGISTRY=asia-south1-docker.pkg.dev/<project-id>/analyst` to `.env`
+(`vm_setup.sh` already lets Docker pull with the VM's account). Without that line, `deploy.sh`
+builds the images on the VM instead (fallback).
+
+**SSH access for the workflow:**
+
+```bash
 ssh-keygen -t ed25519 -N "" -C github-deploy -f ~/.ssh/analyst_deploy
-# 2. Allow it to log in to the VM as your VM user (free):
 gcloud compute instances add-metadata "$VM" --zone="$ZONE" \
   --metadata=ssh-keys="<vm-user>:$(cat ~/.ssh/analyst_deploy.pub)"
-#    (this replaces the instance-level ssh-keys; gcloud compute ssh keeps working through
-#     project-level keys)
-# 3. Pin the VM's host key:
 ssh-keyscan -t ed25519 "$IP"
 ```
 
-Then add five repository secrets (GitHub > Settings > Secrets and variables > Actions):
-`VM_HOST` (the IP), `VM_USER` (the VM user that owns `~/analyst`), `VM_SSH_KEY` (contents of
-`~/.ssh/analyst_deploy`), `VM_KNOWN_HOSTS` (the `ssh-keyscan` line), `SITE_ADDRESS`
-(`<IP>.sslip.io`). Optionally add required reviewers to the `production` environment
-(Settings > Environments) so that each deployment needs an approval.
+**GitHub settings** (Settings > Secrets and variables > Actions). Variables: `GCP_WIF_PROVIDER`
+(`projects/<number>/locations/global/workloadIdentityPools/github/providers/github-oidc`),
+`GCP_CI_SA`, `IMAGE_REGISTRY`, `SITE_ADDRESS`. Secrets: `VM_HOST`, `VM_USER`, `VM_SSH_KEY` (the
+private key `~/.ssh/analyst_deploy`), `VM_KNOWN_HOSTS` (the `ssh-keyscan` line). Optionally add
+required reviewers to the `production` environment so that each deployment needs an approval.
 
 ## 6. Operation
 
@@ -255,7 +285,7 @@ Then add five repository secrets (GitHub > Settings > Secrets and variables > Ac
 | Restart | `docker compose restart api` |
 | Change a limit | edit `.env`, then `docker compose up -d api` |
 | Switch to stub mode (stop spending) | `AGENT_LLM=stub` in `.env`, then `docker compose up -d api` |
-| Roll back | `deployment/deploy.sh <previous commit>` |
+| Roll back | Run the Deploy workflow with an earlier commit (or `deployment/deploy.sh <commit>` on the VM) |
 
 Cost guards: the per-client rate limit and the daily cap (`/api/status` shows the count), the
 per-turn model-call budget and run deadline (`configs/agent.yaml`), output-token caps per call
@@ -271,6 +301,9 @@ gcloud compute instances delete "$VM" --zone="$ZONE"
 gcloud compute addresses delete analyst-ip --region="$REGION"
 gcloud compute firewall-rules delete analyst-allow-web
 gcloud iam service-accounts delete "$SA"
+gcloud artifacts repositories delete analyst --location=asia-south1
+gcloud iam workload-identity-pools delete github --location=global
+gcloud iam service-accounts delete "analyst-ci-sa@${PROJECT}.iam.gserviceaccount.com"
 ```
 
 ## 8. Fallback

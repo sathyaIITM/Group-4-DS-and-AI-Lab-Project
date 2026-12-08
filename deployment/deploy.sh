@@ -5,6 +5,8 @@
 #   deployment/deploy.sh                       # the tip of origin/docs/milestone-6
 #   deployment/deploy.sh m6-freeze             # a tag, branch or commit
 #
+# With IMAGE_REGISTRY set in .env, the images CI pushed to Artifact Registry for this commit are
+# pulled (tag = 12-character commit); without it they are built on the VM.
 # The GitHub Actions workflow .github/workflows/deploy.yml runs this script over SSH.
 # .env and data/processed/ stay on the VM and are never part of the repository.
 set -euo pipefail
@@ -28,8 +30,17 @@ export GIT_COMMIT
 GIT_COMMIT="$(git rev-parse --short=12 HEAD)"
 echo "deploying ${REF} at ${GIT_COMMIT}"
 
-docker compose build --build-arg GIT_COMMIT="${GIT_COMMIT}" api ui
-docker compose up -d --remove-orphans
+# IMAGE_REGISTRY in .env (e.g. asia-south1-docker.pkg.dev/<project>/analyst): pull the images
+# that CI built and pushed for this commit (.github/workflows/deploy.yml). Without it, build here.
+registry="$(grep -E '^IMAGE_REGISTRY=' .env | cut -d= -f2- || true)"
+if [ -n "${registry}" ]; then
+  export API_IMAGE="${registry}/api:${GIT_COMMIT}" UI_IMAGE="${registry}/ui:${GIT_COMMIT}"
+  docker compose pull api ui
+  docker compose up -d --no-build --remove-orphans
+else
+  docker compose build --build-arg GIT_COMMIT="${GIT_COMMIT}" api ui
+  docker compose up -d --remove-orphans
+fi
 docker image prune -f >/dev/null
 
 site="$(grep -E '^SITE_ADDRESS=' .env | cut -d= -f2-)"

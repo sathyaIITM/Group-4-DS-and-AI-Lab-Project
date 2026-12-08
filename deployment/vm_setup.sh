@@ -25,11 +25,15 @@ fi
 sudo usermod -aG docker "$USER"
 
 # 2 GB swap: the image build (PyTorch) and the embedding model are tight on 4 GB of memory.
-if ! swapon --show | grep -q /swapfile; then
+if ! sudo swapon --show | grep -q /swapfile; then
   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
   sudo mkswap /swapfile && sudo swapon /swapfile
   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
 fi
+
+# Docker pulls from Artifact Registry with the VM's service account (gcloud is part of the
+# Google Debian image; the account needs roles/artifactregistry.reader on the repository).
+gcloud auth configure-docker asia-south1-docker.pkg.dev --quiet
 
 test -d ~/analyst/.git || git clone "$REPO_URL" ~/analyst
 mkdir -p ~/analyst/data/processed

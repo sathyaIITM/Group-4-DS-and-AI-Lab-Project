@@ -23,6 +23,9 @@ services:
       - admin
 
   ui:
+    # On the VM the image is pulled from Artifact Registry (deployment/deploy.sh sets UI_IMAGE);
+    # locally `docker compose up --build` builds it under this name.
+    image: ${UI_IMAGE:-analyst-ui:local}
     build:
       context: .
       dockerfile: app/ui/Dockerfile
@@ -31,6 +34,7 @@ services:
       - "80"
 
   api:
+    image: ${API_IMAGE:-analyst-api:local}
     build:
       context: .
       dockerfile: app/api/Dockerfile

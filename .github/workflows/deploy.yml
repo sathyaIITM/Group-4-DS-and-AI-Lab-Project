@@ -1,14 +1,24 @@
-# Continuous deployment to the Compute Engine VM. Manual on purpose: each deployment rebuilds the
-# stack on a VM that spends cloud credit, so a person starts it (Actions tab > Deploy > Run
-# workflow) and names the commit, branch or tag. The VM pulls that ref and restarts; the job then
-# checks /api/status over HTTPS from outside.
+# Continuous deployment to the Compute Engine VM. Manual on purpose: each deployment restarts a VM
+# that spends cloud credit, so a person starts it (Actions tab > Deploy > Run workflow) and names
+# the commit, branch or tag.
 #
-# Repository secrets (Settings > Secrets and variables > Actions):
-#   VM_HOST          external IP of the VM
-#   VM_USER          login user on the VM that owns ~/analyst and is in the docker group
-#   VM_SSH_KEY       private key (ed25519) whose public key is in the VM's ssh-keys metadata
-#   VM_KNOWN_HOSTS   output of `ssh-keyscan -t ed25519 <VM_HOST>` (pins the VM's host key)
-#   SITE_ADDRESS     the public host name, e.g. 34.93.10.20.sslip.io
+#   1. test   - the test suite on that ref (stub agent, no model call)
+#   2. image  - builds the API and UI images, signs in to Google Cloud with Workload Identity
+#               Federation (no key file: GitHub's OIDC token is exchanged for a short-lived token
+#               of the CI service account) and pushes both images to Artifact Registry, tagged
+#               with the 12-character commit
+#   3. deploy - over SSH, the VM checks out the ref and runs deployment/deploy.sh, which pulls
+#               those images (IMAGE_REGISTRY in the VM's .env) and restarts the stack; the job then
+#               checks the public URL from outside
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables):
+#   GCP_WIF_PROVIDER  projects/<number>/locations/global/workloadIdentityPools/github/providers/github-oidc
+#   GCP_CI_SA         analyst-ci-sa@<project>.iam.gserviceaccount.com
+#   IMAGE_REGISTRY    asia-south1-docker.pkg.dev/<project>/analyst
+#   SITE_ADDRESS      e.g. 35.200.220.121.sslip.io
+# Repository secrets:
+#   VM_HOST, VM_USER, VM_SSH_KEY (private key whose public key is in the VM's ssh-keys metadata),
+#   VM_KNOWN_HOSTS (`ssh-keyscan -t ed25519 <VM_HOST>`)
 name: Deploy
 
 on:
@@ -27,15 +37,17 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    environment: production
+    timeout-minutes: 25
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
     steps:
-      - name: Tests must pass on the ref first
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
+      - id: commit
+        run: echo "commit=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -46,6 +58,39 @@ jobs:
           python -m pip install -e ".[dev,retrieval,eval]"
           AGENT_LLM=stub python -m pytest -q
 
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      COMMIT: ${{ needs.test.outputs.commit }}
+      REGISTRY: ${{ vars.IMAGE_REGISTRY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
+      - name: Build and push the API and UI images
+        run: |
+          docker build -f app/api/Dockerfile --build-arg GIT_COMMIT="$COMMIT" -t "$REGISTRY/api:$COMMIT" .
+          docker build -f app/ui/Dockerfile -t "$REGISTRY/ui:$COMMIT" .
+          docker push "$REGISTRY/api:$COMMIT"
+          docker push "$REGISTRY/ui:$COMMIT"
+
+  deploy:
+    needs: [test, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
       - name: Set up SSH
         env:
           KEY: ${{ secrets.VM_SSH_KEY }}
@@ -54,19 +99,18 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
-
-      - name: Deploy on the VM
+      - name: Deploy on the VM (pulls the images pushed above)
         env:
           HOST: ${{ secrets.VM_HOST }}
           USER_NAME: ${{ secrets.VM_USER }}
           REF: ${{ inputs.ref }}
         run: |
           case "$REF" in *[!A-Za-z0-9._/-]*) echo "invalid ref"; exit 1;; esac
-          ssh -o BatchMode=yes "$USER_NAME@$HOST" "cd ~/analyst && git fetch --tags origin && deployment/deploy.sh '$REF'"
-
+          ssh -o BatchMode=yes "$USER_NAME@$HOST" \
+            "cd ~/analyst && git fetch --tags origin && git checkout --detach '${{ needs.test.outputs.commit }}' && deployment/deploy.sh '${{ needs.test.outputs.commit }}'"
       - name: Check the public URL
         env:
-          SITE: ${{ secrets.SITE_ADDRESS }}
+          SITE: ${{ vars.SITE_ADDRESS }}
         run: |
           curl -fsS "https://$SITE/api/healthz"
           curl -fsS "https://$SITE/api/status" | python -m json.tool
