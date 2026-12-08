@@ -22,12 +22,17 @@
 name: Deploy
 
 on:
+  # Manual run from the Actions tab (GitHub shows the button once this file is on the default
+  # branch), or a pushed tag `deploy-*`, which deploys the commit the tag points to:
+  #   git tag deploy-stub-1 origin/docs/milestone-6 && git push origin deploy-stub-1
   workflow_dispatch:
     inputs:
       ref:
         description: "Branch, tag or commit to deploy (e.g. m6-freeze)"
         required: true
         default: docs/milestone-6
+  push:
+    tags: ["deploy-*"]
 
 concurrency:
   group: deploy-vm
@@ -45,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || github.ref }}
       - id: commit
         run: echo "commit=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
@@ -71,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || github.ref }}
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
@@ -103,7 +108,7 @@ jobs:
         env:
           HOST: ${{ secrets.VM_HOST }}
           USER_NAME: ${{ secrets.VM_USER }}
-          REF: ${{ inputs.ref }}
+          REF: ${{ inputs.ref || github.ref }}
         run: |
           case "$REF" in *[!A-Za-z0-9._/-]*) echo "invalid ref"; exit 1;; esac
           ssh -o BatchMode=yes "$USER_NAME@$HOST" \
