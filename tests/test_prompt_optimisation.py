@@ -170,4 +170,4 @@ def test_later_versions_use_the_milestone_6_intent_prompt() -> None:
     from analyst.inference.prompts import prompt_pins
 
     for version in ("v5", "v6"):
-        assert prompt_pins(version).get("intent") == "intent_gepa.v2"
+        assert prompt_pins(version).get("intent") == "intent_gepa.v3"

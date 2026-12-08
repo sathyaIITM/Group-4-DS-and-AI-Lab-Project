@@ -8,6 +8,8 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from functools import cache
+from pathlib import Path
 from typing import Any, Literal, get_args
 
 from analyst.agents.context import indicators_of
@@ -54,7 +56,9 @@ from analyst.tools.periods import (
     now_phrase,
     other_year_convention,
     overlapping_july_june_years,
+    year_earlier,
 )
+from analyst.tools.reference_data import match_region
 from analyst.tools.resolve import resolve_plan, total_value
 from analyst.tools.sql_runner import ReadOnlyDatabase, SqlRejectedError, SqlTimeoutError, check_sql
 
@@ -530,6 +534,44 @@ def _other_year_convention(
     )
 
 
+_PERIOD_KEYS = ("period", "month", "year", "at")
+
+
+def _year_on_year_base(intent: QueryIntent) -> QueryIntent:
+    """Year-on-year inflation names one period ("inflation in October 2022"); the index of the
+    same period a year earlier is its base (MoSPI's definition). The base period is added to the
+    periods the query reads and both inputs are named, so the derivation is computed from two
+    result cells (R10, 9 Dec: the query read October 2022 only and the check failed)."""
+    derivations = []
+    added: list[str] = []
+    for request in intent.derivations:
+        args = dict(request.args)
+        if request.op != "inflation_from_index" or (
+            _first(args, _PREVIOUS_KEYS) is not None and _first(args, _CURRENT_KEYS) is not None
+        ):
+            derivations.append(request)
+            continue
+        current = _first(args, _CURRENT_KEYS) or _first(args, _PERIOD_KEYS)
+        if current is None and len(intent.period_mentions) == 1:
+            current = intent.period_mentions[0]
+        base = year_earlier(current) if current else None
+        if current is None or base is None:
+            derivations.append(request)
+            continue
+        args.update({"from_period": base, "to_period": current})
+        derivations.append(request.model_copy(update={"args": args}))
+        if base not in intent.period_mentions and base not in added:
+            added.append(base)
+    if not added and derivations == list(intent.derivations):
+        return intent
+    return intent.model_copy(
+        update={
+            "derivations": derivations,
+            "period_mentions": [*intent.period_mentions, *added],
+        }
+    )
+
+
 SINGLE_PLACE_OPERATIONS = {"lookup", "change", "trend", "share"}
 # Units whose values add up across places (a sum over all districts is a national total); a
 # rainfall depth, a price or a rate does not, so an aggregate of it needs a place.
@@ -625,6 +667,57 @@ def _rainfall(table: Mapping[str, Any]) -> bool:
     )
 
 
+@cache
+def _state_names() -> tuple[str, ...]:
+    """State and UT names of `configs/reference/states.csv`."""
+    path = Path("configs/reference/states.csv")
+    if not path.exists():
+        return ()
+    rows = path.read_text(encoding="utf-8").splitlines()[1:]
+    return tuple(row.rsplit(",", 1)[0].strip() for row in rows if row.strip())
+
+
+def _named(name: str, text: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", text.casefold()) is not None
+
+
+def _places_from_question(intent: QueryIntent, question: str) -> QueryIntent:
+    """Places the question names that the intent step left out (R10 fixes, 9 Dec):
+
+    - a region with a fixed list ("the Hindi-speaking States") is added as a place mention, and
+      a clarification that asked for a place becomes an answer (rule D6d);
+    - the one State named next to a district or market ("Aurangabad district in Bihar") is added
+      as its qualifier ("Aurangabad, Bihar"), so a shared district name is not asked (rule S2).
+    """
+    mentions = list(intent.place_mentions)
+    update: dict[str, Any] = {}
+    region = match_region(question)
+    if (
+        region is not None
+        and region.region is not None
+        and not any(match_region(m) for m in mentions)
+    ):
+        mentions.append(region.region.name)
+        if intent.action == "clarify" and intent.missing_slot == "place":
+            update.update({"action": "answer", "missing_slot": None, "reason": None})
+    states = {name.casefold() for name in _state_names()}
+    extra = [
+        name
+        for name in _state_names()
+        if _named(name, question) and not any(_named(name, m) for m in mentions)
+    ]
+    if len(extra) == 1:
+        mentions = [
+            f"{m}, {extra[0]}"
+            if "," not in m and m.casefold() not in states and not match_region(m)
+            else m
+            for m in mentions
+        ]
+    if mentions != list(intent.place_mentions):
+        update["place_mentions"] = mentions
+    return intent.model_copy(update=update) if update else intent
+
+
 def review_intent(
     intent: QueryIntent, table: Mapping[str, Any] | None, question: str
 ) -> QueryIntent:
@@ -636,11 +729,27 @@ def review_intent(
     - "now", "currently", "latest" on a statistical table ask for the latest published period,
       stated (rule D1b). Only today's weather and forecasts stay declined (rule E6).
     """
-    if intent.action != "decline" or table is None:
+    if table is None:
+        return intent
+    intent = _places_from_question(intent, question)
+    reason = (intent.reason or "").casefold()
+    if (
+        intent.action == "clarify"
+        and intent.missing_slot == "place"
+        and intent.place_mentions
+        and any(mention.casefold() in reason for mention in intent.place_mentions)
+    ):
+        # "Chandigarh is not a meteorological sub-division" (R10 fixes, 9 Dec): the resolver
+        # maps the place or asks (rules D6, S3); the intent step does not decide it.
+        return intent.model_copy(update={"action": "answer", "missing_slot": None, "reason": None})
+    if intent.action != "decline":
         return intent
     if intent.missing_slot == "category":
         return intent.model_copy(update={"action": "clarify"})
-    if intent.missing_slot == "place" and intent.place_mentions:
+    declined_over_place = intent.missing_slot is None and any(
+        mention.casefold() in reason for mention in intent.place_mentions
+    )  # "Uttar Pradesh is not a meteorological sub-division" (R10, 9 Dec)
+    if (intent.missing_slot == "place" or declined_over_place) and intent.place_mentions:
         # Milestone 6, B1: a place the intent step could not find ("Delhi" on the sub-division
         # table, "UP", "the five southern States") is left to the resolver, which maps it or
         # asks (rules D6, D6c, D6d, S3). The intent step does not decide coverage of a place.
@@ -891,6 +1000,7 @@ def make_tool_nodes(deps: ToolNodeDependencies) -> dict[str, NodeFn]:
         intent: QueryIntent, state: AnalystState, table: Mapping[str, Any]
     ) -> InterpretationPlan:
         """The plan of one intent: resolution, follow-up inheritance and the slot rules."""
+        intent = _year_on_year_base(intent)
         db = deps.database_for(intent.dataset_id)
         try:
             plan = resolve_plan(
@@ -903,6 +1013,15 @@ def make_tool_nodes(deps: ToolNodeDependencies) -> dict[str, NodeFn]:
             )
         finally:
             db.close()
+        for request in intent.derivations:
+            if request.op == "inflation_from_index" and "from_period" in request.args:
+                text = (
+                    f"Year-on-year inflation: the index for {request.args['to_period']} is "
+                    f"compared with the index for {request.args['from_period']}."
+                )
+                plan = plan.model_copy(
+                    update={"assumptions": [*plan.assumptions, Assumption(code="YOY", text=text)]}
+                )
         if state.prior_plan is not None:
             plan = inherit_from_prior(plan, intent, state.prior_plan, table)
         plan = _period_options(plan, intent, table, deps)

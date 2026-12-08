@@ -200,6 +200,23 @@ def other_year_convention(text: str) -> tuple[str, int] | None:
     return ("calendar", int(year.group(1))) if year is not None else None
 
 
+def year_earlier(mention: str) -> str | None:
+    """The same period one year earlier, written as the user wrote it: "October 2022" ->
+    "October 2021", "2022-10" -> "2021-10", "2022" -> "2021", "2022-23" -> "2021-22". None
+    for a mention of another form."""
+    text = mention.strip()
+    if match := re.fullmatch(r"([A-Za-z]+\.?)\s+(\d{4})", text):
+        return f"{match.group(1)} {int(match.group(2)) - 1}"
+    if match := re.fullmatch(r"(\d{4})([-/.])(\d{1,2})", text):
+        if int(match.group(3)) == (int(match.group(1)) + 1) % 100 and len(match.group(3)) == 2:
+            first = int(match.group(1)) - 1  # a year span "2022-23"
+            return f"{first}{match.group(2)}{(first + 1) % 100:02d}"
+        return f"{int(match.group(1)) - 1}{match.group(2)}{match.group(3)}"
+    if re.fullmatch(r"\d{4}", text):
+        return str(int(text) - 1)
+    return None
+
+
 def july_june_table(types: set[str], start_month: int | None) -> bool:
     """A table whose only years run July to June (PLFS survey years, agricultural years)."""
     kind = _year_type(types, start_month)

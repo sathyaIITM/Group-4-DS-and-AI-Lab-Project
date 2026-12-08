@@ -287,6 +287,7 @@ def _places(
     table: _Table,
     report: ClaimReport,
     plan_states: Iterable[str] = (),
+    descriptors: Iterable[str] = (),
 ) -> None:
     plan_places = list(plan_places)
     cells = [str(c) for r in table.rows for c in r if isinstance(c, str)]
@@ -296,7 +297,11 @@ def _places(
         for name in [*plan_places, *cells]
         for state in _subdivision_states().get(name.casefold(), ())
     ]
-    allowed = " | ".join(x.casefold() for x in [*plan_places, *plan_states, *cells, *covered])
+    # A place named in the plan's stated assumptions is allowed: a region's members that the
+    # table lacks are named in its note (rule D6d; R10, 9 Dec: Delhi in the Hindi-speaking States).
+    allowed = " | ".join(
+        x.casefold() for x in [*plan_places, *plan_states, *cells, *covered, *descriptors]
+    )
     for name in _state_names():
         key = name.casefold()
         if not re.search(rf"(?<!\w){re.escape(key)}(?!\w)", text) or key in allowed:
@@ -379,6 +384,6 @@ def check_claims(
         _superlatives(sentence, table, report)
         _direction(sentence, table, report)
         _comparative(sentence, table, report)
-    _places(text, list(plan_places), table, report, list(plan_states))
+    _places(text, list(plan_places), table, report, list(plan_states), descriptors)
     _periods(text, list(plan_periods), table, report, descriptors)
     return report

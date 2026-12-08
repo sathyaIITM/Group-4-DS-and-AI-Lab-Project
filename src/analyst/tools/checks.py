@@ -53,6 +53,16 @@ def run_result_checks(
     matched = (
         not required or not checkable or required <= available or indicator_ids <= returned_ids
     )
+    # An indicator the query asked for (named in its SQL) that has no row is not reported by the
+    # publisher for these filters (rule E14; jute is published in bales of 180 kg only, R10,
+    # 9 Dec): the answer passes with a caveat. One the query did not ask for is a query fault.
+    unreported = (
+        sorted(i for i in indicator_ids - returned_ids if f"'{i}'" in result.sql)
+        if id_column is not None and returned_ids and not matched
+        else []
+    )
+    if unreported and indicator_ids - returned_ids <= set(unreported):
+        matched = True
     outcomes.append(
         CheckOutcome(
             name="requested_indicators",
@@ -71,6 +81,18 @@ def run_result_checks(
     quality, quality_caveats = _value_quality(result)
     if quality is not None:
         outcomes.append(quality)
+    if unreported:
+        labels = {i.indicator_id: i.label for i in plan.indicators}
+        quality_caveats = [
+            *quality_caveats,
+            Caveat(
+                code="indicator_not_reported",
+                text="The source reports no figure for "
+                + ", ".join(labels.get(i, i) for i in unreported)
+                + " for this selection.",
+                source="check",
+            ),
+        ]
     # Design Section 4.5: an unreported input or an undefined value passes with a caveat;
     # incompatible inputs mean the data is absent; a derivation whose rows the query did not
     # return is a query fault (the query is retried with a hint).
