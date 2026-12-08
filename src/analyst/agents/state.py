@@ -32,6 +32,7 @@ from analyst.contracts import (
     VerificationResult,
 )
 from analyst.decisions.kev_questions import KevState
+from analyst.evidence.provenance import ProvenanceReport
 from analyst.inference.llm import LlmCallRecord
 
 __all__ = [
@@ -157,6 +158,8 @@ class AnalystState(BaseModel):
     number_check: NumberCheck | None = None
     verification: VerificationResult | None = None
     confidence: ConfidenceResult | None = None
+    # Evidence and Data Provenance Report of an answered turn (Milestone 6, P1-P8).
+    provenance: ProvenanceReport | None = None
     answer_decision: str = "answer"
     answer_accepted: bool = False
 
