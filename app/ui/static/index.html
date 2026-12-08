@@ -135,6 +135,7 @@ aside h2 { font-size: 11px; margin: 0 0 8px; text-transform: uppercase; letter-s
 .hist .m { color: var(--muted); }
 footer { max-width: 1280px; margin: 0 auto; padding: 6px 20px 20px; font-size: 12px;
   color: var(--muted); }
+tr.inans td { font-weight: 600; background: rgba(46, 160, 67, 0.14); }
 </style>
 </head>
 <body>
@@ -315,9 +316,63 @@ const KNOWN = new Set(["sources", "indicator", "indicators", "areas", "places", 
   "quality", "number_trace", "assumptions", "checks", "caveats", "dataset_id", "evidence_id",
   "run_id", "question", "answer", "text"]);
 
+// The ProvenanceReport built by code (src/analyst/evidence/provenance.py), mapped onto the
+// panel's view: P1 source, P2 scope, P3 filters and calculation, P4 result, P5 quality,
+// P6 comparison, P7 numbers, and the parts the report could not fill (gaps).
+function fromReport(reply, p) {
+  const e = reply.evidence || {};
+  const scope = p.scope || {}, calc = p.calculation || {}, res = p.result || {};
+  const qual = p.quality || {}, sum = qual.summary || null, nums = p.numbers || {};
+  const indicators = arr(scope.indicators).map((i) =>
+    [i.label, i.id ? `(${i.id})` : null, i.unit ? `unit: ${i.unit}` : null].filter(Boolean).join(" "));
+  const places = arr(scope.places).map((pl) => {
+    const base = `${pl.name}${pl.level ? ` (${pl.level})` : ""}`;
+    return pl.requested && pl.requested !== pl.name ? `${base}, asked as "${pl.requested}"` : base;
+  });
+  if (scope.all_places_level) places.push(`all places at ${scope.all_places_level} level`);
+  const periods = arr(scope.periods).map((pe) =>
+    `${pe.label}${pe.type ? ` (${pe.type})` : ""}${pe.default_applied ? `, default: ${pe.default_applied}` : ""}`);
+  const categories = scope.categories && typeof scope.categories === "object"
+    ? Object.entries(scope.categories).map(([k, v]) => `${words(k)}: ${arr(v).join(", ")}`) : [];
+  const calcText = [
+    scope.operation && `operation: ${words(scope.operation)}`,
+    arr(calc.aggregations).length && `aggregation: ${arr(calc.aggregations).join(", ")}`,
+    arr(calc.group_by).length && `grouped by: ${arr(calc.group_by).join(", ")}`,
+    arr(calc.order_by).length && `ordered by: ${arr(calc.order_by).join(", ")}`,
+    calc.limit != null && `limit: ${calc.limit}`,
+    calc.excludes_total_rows && "total rows excluded",
+  ].filter(Boolean).join("; ");
+  const quality = sum ? {
+    flag_counts: sum.flag_counts, missing_places: sum.missing_places,
+    missing_periods: sum.missing_periods, missing_months: sum.missing_months,
+    notes: [...arr(sum.table_caveats),
+      ...Object.entries(sum.flag_explanations || {}).map(([k, v]) => `${words(k)}: ${v}`)],
+    "Rows used": sum.rows_used,
+    "Flagged rows": arr(sum.flagged_rows).map((f) =>
+      `${f.place}, ${f.period}: ${words(f.flag)}${f.published_text ? ` (published as "${f.published_text}")` : ""}`).join("; "),
+  } : null;
+  const cmp = p.comparison ? { ...p.comparison,
+    title: `All ${words(p.comparison.dimension || "rows")} compared; rows used in the answer are marked${p.comparison.truncated ? " (list cut)" : ""}` } : null;
+  return {
+    fromProvenance: true, dataset_id: p.source?.dataset_id ?? e.dataset_id,
+    evidence_id: e.evidence_id, sources: p.source ? [p.source] : arr(e.sources),
+    indicator: indicators.join("; ") || null, areas: places, periods,
+    categories, filters: arr(p.filters).map((f) => f.text || `${f.column} ${f.operator} ${arr(f.values).join(", ")}`),
+    aggregation: calcText || null, derived: arr(calc.derived),
+    sql: res.sql ?? e.sql, columns: arr(res.columns), rows: arr(res.rows),
+    row_count: res.row_count, exec_ms: res.exec_ms, comparison: cmp, quality,
+    number_trace: arr(nums.items), numbers: nums,
+    assumptions: arr(qual.assumptions), caveats: arr(qual.caveats), checks: arr(e.checks),
+    gaps: arr(p.gaps), markdown: reply.provenance_markdown || null,
+    extra: [["Report id", p.report_id], ["Built at", p.built_at], ["Method", p.method]]
+      .filter(([, v]) => has(v)),
+  };
+}
+
 function normalise(reply) {
   const p = reply.provenance;
   const e = reply.evidence || {};
+  if (p && typeof p === "object" && (p.source || p.result || p.scope)) return fromReport(reply, p);
   if (p && typeof p === "object") {
     const extra = Object.entries(p).filter(([k]) => !KNOWN.has(k));
     return {
@@ -459,7 +514,7 @@ function renderProvenance(rep, prefix) {
       shaBox.append(sha, document.createTextNode(" "), copyButton(() => s.raw_sha256, "Copy"));
     }
     src.append(kv([["Title", s.title], ["Publisher", s.publisher], ["Source table", s.source_table],
-      ["Dataset id", s.dataset_id], ["Query table", s.dataset_id ? `obs_${s.dataset_id}` : null],
+      ["Dataset id", s.dataset_id], ["Query table", s.obs_table || (s.dataset_id ? `obs_${s.dataset_id}` : null)],
       ["Version", s.dataset_version], ["Retrieved", s.retrieved], ["Licence", s.licence],
       ["Raw file SHA-256", shaBox]]));
   });
@@ -472,7 +527,8 @@ function renderProvenance(rep, prefix) {
     : ind;
   if (has(indText) || rep.areas.length || rep.periods.length) {
     section(body, "P2", "Indicator, area and period", kv([["Indicator", indText],
-      ["Areas", rep.areas.map(fmt).join(", ")], ["Periods", rep.periods.map(fmt).join(", ")]]));
+      ["Areas", rep.areas.map(fmt).join(", ")], ["Periods", rep.periods.map(fmt).join(", ")],
+      ["Categories", arr(rep.categories).join("; ")]]));
   }
 
   // P3 Filters and calculations
@@ -482,7 +538,7 @@ function renderProvenance(rep, prefix) {
     if (rep.filters.length) { box.append(el("div", "muted", "Filters")); box.append(list(rep.filters)); }
     if (rep.derived.length) {
       const rows = rep.derived.map((d) => [d.id, words(d.op || ""), d.formula || "",
-        arr(d.inputs).map((c) => cellLabel(c, cols)).join("; "),
+        arr(d.inputs).map((c) => (c.label ? `${c.label} = ${fmt(c.value)}` : cellLabel(c, cols))).join("; "),
         `${fmt(d.output)}${d.unit ? " " + d.unit : ""}`, words(d.status || ""), d.note || ""]);
       box.append(el("div", "muted", "Derived values"));
       box.append(dataTable(["Id", "Operation", "Formula", "Inputs", "Value", "Status", "Note"], rows));
@@ -494,7 +550,7 @@ function renderProvenance(rep, prefix) {
   if (has(rep.sql)) section(body, "P4", "Executed SQL", el("pre", "", rep.sql), [copyButton(() => rep.sql, "Copy SQL")]);
   if (cols.length) {
     const box = el("div");
-    box.append(el("div", "muted", `Showing ${rep.rows.length} of ${rep.row_count ?? rep.rows.length} rows`));
+    box.append(el("div", "muted", `Showing ${rep.rows.length} of ${rep.row_count ?? rep.rows.length} rows${rep.exec_ms != null ? ` · query ran in ${rep.exec_ms} ms` : ""}`));
     box.append(dataTable(cols, rep.rows, prefix));
     section(body, "P4", "Result", box);
   }
@@ -507,7 +563,10 @@ function renderProvenance(rep, prefix) {
     if (has(cmp.sql)) box.append(el("pre", "", cmp.sql));
     const crow = arr(cmp.rows);
     box.append(el("div", "muted", `Showing ${crow.length} of ${cmp.row_count ?? crow.length} rows`));
-    box.append(dataTable(arr(cmp.columns), crow, `${prefix}-cmp`));
+    const ctable = dataTable(arr(cmp.columns), crow, `${prefix}-cmp`);
+    const used = arr(cmp.in_answer);
+    ctable.querySelectorAll("tbody tr").forEach((tr, i) => { if (used[i]) tr.classList.add("inans"); });
+    box.append(ctable);
     section(body, "P6", "Comparison context", box);
   }
 
@@ -541,6 +600,9 @@ function renderProvenance(rep, prefix) {
   }
   if (!qbox.childNodes.length) qbox.append(el("p", "muted", "No quality flags or missing data recorded."));
   section(body, "P5", "Quality flags, missing data and checks", qbox);
+
+  // Parts the report could not fill
+  if (arr(rep.gaps).length) section(body, null, "Parts not available", list(rep.gaps));
 
   // P7 Number trace
   const tbox = el("div");
@@ -732,8 +794,8 @@ function renderReply(card, r, stagesBox) {
     const tools = el("div", "prov-tools");
     const base = `provenance_${r.run_id || "answer"}`;
     tools.append(
-      button("Download report (Markdown)", () => download(`${base}.md`, reportMarkdown(r, rep), "text/markdown")),
-      button("Download report (JSON)", () => download(`${base}.json`, JSON.stringify(reportObject(r, rep), null, 2), "application/json")));
+      button("Download report (Markdown)", () => download(`${base}.md`, rep.markdown || reportMarkdown(r, rep), "text/markdown")),
+      button("Download report (JSON)", () => download(`${base}.json`, JSON.stringify(r.provenance && rep.markdown ? r.provenance : reportObject(r, rep), null, 2), "application/json")));
     const inner = renderProvenance(rep, prefix);
     inner.prepend(tools);
     d.append(inner);
