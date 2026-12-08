@@ -48,7 +48,13 @@ from analyst.tools.confidence import (
     states_direction,
 )
 from analyst.tools.numbers import Evidence
-from analyst.tools.periods import is_now_mention, now_phrase
+from analyst.tools.periods import (
+    is_now_mention,
+    july_june_table,
+    now_phrase,
+    other_year_convention,
+    overlapping_july_june_years,
+)
 from analyst.tools.resolve import resolve_plan, total_value
 from analyst.tools.sql_runner import ReadOnlyDatabase, SqlRejectedError, SqlTimeoutError, check_sql
 
@@ -495,6 +501,35 @@ def _period_options(
     return plan.model_copy(update={"unresolved": slots}) if slots != plan.unresolved else plan
 
 
+def _other_year_convention(
+    plan: InterpretationPlan, question: str, table: Mapping[str, Any]
+) -> InterpretationPlan:
+    """Rule E10 on the user's own words: an April-March or January-December year asked of a
+    July-June table is a clarification, also when the intent step wrote the period as a survey
+    year ("FY 2020-21" copied as "2020-21"; M5 test, Assam). A reply to a clarification is not
+    asked again."""
+    if "Clarification asked:" in question or any(u.slot == "period" for u in plan.unresolved):
+        return plan
+    types = {str(t) for t in table.get("period_types", [])}
+    if not july_june_table(types, table.get("period_start_month")):
+        return plan
+    convention = other_year_convention(question)
+    survey = [w for w in plan.periods if w.type in {"survey_year", "agri_year"}]
+    if convention is None or not survey:
+        return plan
+    slot = UnresolvedSlot(
+        slot="period",
+        mention=survey[0].requested,
+        options=overlapping_july_june_years(convention),
+    )
+    return plan.model_copy(
+        update={
+            "periods": [w for w in plan.periods if w not in survey],
+            "unresolved": [*plan.unresolved, slot],
+        }
+    )
+
+
 SINGLE_PLACE_OPERATIONS = {"lookup", "change", "trend", "share"}
 # Units whose values add up across places (a sum over all districts is a national total); a
 # rainfall depth, a price or a rate does not, so an aggregate of it needs a place.
@@ -871,6 +906,7 @@ def make_tool_nodes(deps: ToolNodeDependencies) -> dict[str, NodeFn]:
         if state.prior_plan is not None:
             plan = inherit_from_prior(plan, intent, state.prior_plan, table)
         plan = _period_options(plan, intent, table, deps)
+        plan = _other_year_convention(plan, state.question, table)
         plan = _missing_measure_category(plan, intent, table)
         plan = _missing_place(plan, intent, table)
         plan = _ambiguous_category(plan, intent, table, deps)

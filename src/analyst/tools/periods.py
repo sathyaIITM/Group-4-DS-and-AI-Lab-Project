@@ -165,6 +165,57 @@ def _survey_round(
     return PeriodResolution(status="resolved", window=window)
 
 
+_FISCAL_WORDS = re.compile(
+    r"(?i)\bF\.?Y\.?(?=\s*'?\d|\b)|\b(?:financial\s+year|fiscal\s+year|fiscal)\b"
+    r"|\bapr(?:il)?\b\s*(?:\d{4}\s*)?(?:to|till|until|-|\u2013)\s*\bmar(?:ch)?\b"
+)
+_CALENDAR_WORDS = re.compile(
+    r"(?i)\bcalendar\s+year\b|\bCY\s*\d"
+    r"|\bjan(?:uary)?\b\s*(?:\d{4}\s*)?(?:to|till|until|-|\u2013)\s*\bdec(?:ember)?\b"
+)
+
+
+def other_year_convention(text: str) -> tuple[str, int] | None:
+    """An explicit April-March or January-December year in ``text``, with its first year.
+
+    "FY 2020-21", "financial year 2020-21", "2020-21 (April to March)", "FY21" are April-March
+    years starting in 2020; "calendar year 2020" and "January to December 2020" are 2020. None
+    when the text names no such convention or no year."""
+    fiscal = _FISCAL_WORDS.search(text)
+    calendar_ = _CALENDAR_WORDS.search(text)
+    if fiscal is None and calendar_ is None:
+        return None
+    if fiscal is not None:
+        span = re.search(r"(\d{4})\s*[-/\u2013]\s*(\d{2}|\d{4})\b", text)
+        if span is not None:
+            return "fiscal", int(span.group(1))
+        short = re.search(r"(?i)\bFY\s*'?(\d{2}|\d{4})\b", text)
+        if short is not None:  # FY21 and FY 2021 end in 2021
+            ending = int(short.group(1))
+            ending += 2000 if ending < 100 else 0
+            return "fiscal", ending - 1
+        year = re.search(r"\b((?:19|20)\d{2})\b", text)
+        return ("fiscal", int(year.group(1))) if year is not None else None
+    year = re.search(r"\b((?:19|20)\d{2})\b", text)
+    return ("calendar", int(year.group(1))) if year is not None else None
+
+
+def july_june_table(types: set[str], start_month: int | None) -> bool:
+    """A table whose only years run July to June (PLFS survey years, agricultural years)."""
+    kind = _year_type(types, start_month)
+    return (
+        kind in {"survey_year", "agri_year"}
+        and _start_month(kind, start_month) == 7
+        and not types & {"fiscal_year", "calendar_year"}
+    )
+
+
+def overlapping_july_june_years(convention: tuple[str, int]) -> list[str]:
+    """The two July-June years that an April-March or January-December year overlaps (E10)."""
+    first = convention[1]
+    return [f"{year}-{(year + 1) % 100:02d}" for year in (first - 1, first)]
+
+
 def resolve_period(
     mention: str,
     dataset_id: str,
@@ -186,6 +237,10 @@ def resolve_period(
     lower = text.casefold()
     if types == {"survey_round"}:
         return _survey_round(text, available_labels, entry)
+    if july_june_table(types, start_month) and (convention := other_year_convention(text)):
+        # Rule E10: an April-March or January-December year on a July-June table is asked,
+        # with the two survey years it overlaps as options; never mapped to one of them.
+        return PeriodResolution(status="unresolved", options=overlapping_july_june_years(convention))
     if lower in {"latest", "last year"}:
         # Latest requires querying the data; catalogue metadata alone cannot prove completeness.
         labels = entry.get("latest_periods", {})
