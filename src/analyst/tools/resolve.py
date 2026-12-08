@@ -12,6 +12,7 @@ from analyst.contracts.common import Assumption, IndicatorRef, Place
 from analyst.contracts.intent import QueryIntent
 from analyst.contracts.plan import InterpretationPlan, UnresolvedSlot
 from analyst.tools.codelists import codelist
+from analyst.tools.reference_data import match_region
 from analyst.tools.periods import (
     _year_type,
     is_now_mention,
@@ -236,6 +237,30 @@ def resolve_plan(
             if intent.all_places_level
             else [str(level) for level in dataset.get("geo_levels", [])]
         )
+        if (region_match := match_region(mention)) is not None:
+            if not region_match.fixed and len(region_match.candidates) > 1:
+                unresolved.append(
+                    UnresolvedSlot(
+                        slot="place",
+                        mention=mention,
+                        options=[r.name for r in region_match.candidates],
+                    )
+                )
+                continue
+            region = region_match.candidates[0]
+            missing_members: list[str] = []
+            for member in region.members:
+                m_res = [resolve_place(member, dataset_id, lvl, refs, db) for lvl in levels]
+                m_hit = next((r.place for r in m_res if r.place is not None), None)
+                if m_hit is not None:
+                    places.append(m_hit)
+                else:
+                    missing_members.append(member)
+            note = f"{mention} is read as {region.name} ({', '.join(region.members)})."
+            if missing_members:
+                note += f" Not in table: {', '.join(missing_members)}."
+            assumptions.append(Assumption(code="REGION_EXPANDED", text=note))
+            continue
         resolutions = [
             resolve_place(mention, dataset_id, level, refs, db, state=qualifiers.get(mention))
             for level in levels

@@ -179,6 +179,12 @@ def after_sql_validation(state: AnalystState) -> str:
     """Execute valid SQL, else repair or regenerate it within the limits."""
     if state.validation_result == "valid":
         return "execute_read_only_duckdb"
+    if (
+        len(state.sql) >= 2
+        and state.sql[-1].error_class is not None
+        and state.sql[-1].error_class == state.sql[-2].error_class
+    ):
+        return "report_system_failure"
     if state.counters.sql_repairs < state.config.limits.max_sql_repairs:
         return "bounded_sql_repair"
     return "report_system_failure"

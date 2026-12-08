@@ -162,7 +162,16 @@ def resolve_place(
     state_of = {code: row_state for code, _, _, row_state in rows}
     names = {name for _, name, _ in candidates}
 
+    from analyst.tools.reference_data import match_abbreviation
+
+    abbr = match_abbreviation(mention)
+    if abbr is not None and abbr.ambiguous:
+        return PlaceResolution(status="unresolved", options=list(abbr.candidates))
+
     def matching(asked: str) -> tuple[list[tuple[str, str, Any]], str | None]:
+        abbr_match = match_abbreviation(asked)
+        if abbr_match is not None and not abbr_match.ambiguous:
+            asked = abbr_match.canonical
         alias = _alias_in(asked, names, refs)
         target = alias if alias in names else asked
         return (
@@ -210,9 +219,7 @@ def resolve_place(
                 vintage=str(vintage) if vintage is not None else None,
             ),
         )
-    key = compact(mention_name)
-    options = [name for _, name, _ in candidates if compact(name).startswith(key)][:6]
-    return PlaceResolution(status="unresolved", options=options)
+    return PlaceResolution(status="unresolved", options=[])
 
 
 # Rows of finer tables carry their State (and district), so these levels act as filters.

@@ -54,6 +54,15 @@ def verify_numbers(
             candidates.append(convert_unit(mention.value, mention.unit_hint, "inr"))
         elif mention.unit_hint in {"kg", "quintal", "tonne"}:
             candidates.append(convert_unit(mention.value, mention.unit_hint, "kg"))
+        elif mention.unit_hint == "bale":
+            candidates.extend(
+                [
+                    mention.value * Decimal(170),
+                    mention.value * Decimal(180),
+                    mention.value * Decimal("0.17"),
+                    mention.value * Decimal("0.18"),
+                ]
+            )
         if any(
             abs(candidate - value) <= max(absolute_tolerance, abs(candidate) * relative_tolerance)
             for candidate in candidates

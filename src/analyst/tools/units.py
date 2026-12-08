@@ -34,6 +34,8 @@ _UNIT_ALIASES = {
     "tonnes": "tonne",
     "metric ton": "tonne",
     "metric tonne": "tonne",
+    "bale": "bale",
+    "bales": "bale",
     "thousand": "thousand",
     "thousands": "thousand",
     "lakh": "lakh",
@@ -63,6 +65,7 @@ _FACTORS: dict[str, tuple[str, Decimal]] = {
     "kg": ("mass", Decimal(1)),
     "quintal": ("mass", Decimal(100)),
     "tonne": ("mass", Decimal(1000)),
+    "bale": ("mass", Decimal(170)),
     "thousand": ("count", Decimal(1000)),
     "lakh": ("count", Decimal(100_000)),
     "crore": ("count", Decimal(10_000_000)),
@@ -157,7 +160,7 @@ _NUMBER_RE = re.compile(
     r"(?<![\w.])(?P<number>[+-]?(?:\d{1,3}(?:,\d{3})+(?!\d)|\d{1,3}(?:,\d{2})*,\d{3}|\d+)"
     r"(?:\.\d+)?)"
     r"\s*(?P<unit>%|percent(?:age)?(?:\s+points?)?|pp|crores?|lakhs?|millions?|thousands?|"
-    r"tonnes?|quintals?|qtl|kg|kilograms?|(?:lakh|crore)\s+(?:INR|rupees?)|INR|₹)?",
+    r"tonnes?|quintals?|qtl|kg|kilograms?|bales?|(?:lakh|crore)\s+(?:INR|rupees?)|INR|₹)?",
     re.IGNORECASE,
 )
 _PERIOD_RE = re.compile(r"\b(?:19|20)\d{2}\s*[-\u2013/]\s*\d{2,4}\b")
