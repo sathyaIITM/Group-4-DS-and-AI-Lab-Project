@@ -25,6 +25,7 @@ import signal
 import subprocess
 import threading
 import time
+import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -274,6 +275,37 @@ def _fetch_gcloud_token() -> str:
     return out.strip()
 
 
+METADATA_URL = (
+    "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+)
+
+
+def _fetch_metadata_token() -> str:
+    """The access token of the VM's attached service account, from the metadata server.
+
+    Used on the Compute Engine deployment (`VERTEX_TOKEN_SOURCE=metadata`): the container has no
+    gcloud and no key file; the token belongs to the VM's service account.
+    """
+    request = urllib.request.Request(METADATA_URL, headers={"Metadata-Flavor": "Google"})
+    try:
+        with urllib.request.urlopen(request, timeout=TOKEN_TIMEOUT_S) as response:  # noqa: S310 - fixed internal URL
+            token = json.loads(response.read().decode("utf-8")).get("access_token")
+    except (OSError, ValueError) as error:
+        msg = "no Vertex AI token from the metadata server (is this a Compute Engine VM?)"
+        raise LlmError(msg) from error
+    if not token:
+        raise LlmError("the metadata server returned no access token")
+    return str(token)
+
+
+def _fetch_token() -> str:
+    """The token from the source named by `VERTEX_TOKEN_SOURCE` (`gcloud`, the default, or
+    `metadata`)."""
+    if os.environ.get("VERTEX_TOKEN_SOURCE", "gcloud") == "metadata":
+        return _fetch_metadata_token()
+    return _fetch_gcloud_token()
+
+
 def gcloud_token() -> str:
     """An application-default access token, cached for 45 minutes (one gcloud run per hour,
     not one per call); questions run in parallel threads, so the cache is locked."""
@@ -283,7 +315,7 @@ def gcloud_token() -> str:
         now = time.time()
         if _TOKEN["value"] is None or now - float(_TOKEN["at"]) > TOKEN_TTL_S:
             try:
-                _TOKEN["value"] = _fetch_gcloud_token()
+                _TOKEN["value"] = _fetch_token()
             except OSError as error:
                 msg = "no Vertex AI token: run `gcloud auth application-default login`"
                 raise LlmError(msg) from error

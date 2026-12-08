@@ -14,21 +14,29 @@ Routes:
 - `POST /stream`: the same turn as server-sent events: one `stage` event per graph node, then
   `answer` (the reply) and `done`.
 - `GET /conversations/{conversation_id}`: the turn history kept for the conversation.
+- `GET /status`: versions (app, git commit, agent, data), configured backends, uptime, and the
+  question count against the daily cap.
 - `GET /healthz`: liveness, with the agent mode.
+
+Limits (`app/api/limits.py`): questions per minute per client, a daily cap, and an optional
+access code (`RATE_LIMIT_PER_MIN`, `DAILY_QUESTION_CAP`, `ACCESS_CODE`).
 """
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import os
+import subprocess
 import threading
+import time
 import uuid
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
@@ -36,12 +44,16 @@ from sse_starlette.sse import EventSourceResponse
 from analyst import __version__
 from analyst.agents.tool_nodes import CLAIM_CHECK_VERSIONS, badge_inputs
 from analyst.tools.confidence import DISPLAY_LABELS, assign_badge
+from app.api.limits import Limiter, client_address
 
 AGENT_LLM = os.environ.get("AGENT_LLM", "stub")  # "live" spends cloud credit
 AGENT_VERSION = os.environ.get("AGENT_VERSION", "v0")
 AGENT_VARIANT = os.environ.get("AGENT_VARIANT") or None  # e.g. jev_routing (needs Jev's key)
 MAX_ROWS = 50  # result rows returned to the browser
 UI_PAGE = Path(__file__).resolve().parents[1] / "ui" / "static" / "index.html"
+CATALOGUE_JSON = Path("data/processed/catalogue.json")
+STARTED = time.time()
+limiter = Limiter.from_env()
 
 NodeFn = Callable[[Any], dict[str, Any]]
 
@@ -89,8 +101,14 @@ def badge_display(state: Any) -> dict[str, Any]:
     """The badge as the user sees it: a plain label and the reasons, no probability (v5)."""
     if state.confidence is None or state.config.version not in CLAIM_CHECK_VERSIONS:
         return {"badge_label": None, "badge_reasons": []}
+    stored = state.confidence.badge  # the badge the graph assigned; the label never differs
     badge, reasons = assign_badge(badge_inputs(state))
-    return {"badge_label": DISPLAY_LABELS[badge], "badge_reasons": reasons}
+    if stored not in DISPLAY_LABELS:
+        return {"badge_label": None, "badge_reasons": []}
+    return {
+        "badge_label": DISPLAY_LABELS[stored],
+        "badge_reasons": reasons if badge == stored else [],
+    }
 
 
 def reply_payload(state: Any) -> dict[str, Any]:
@@ -163,7 +181,73 @@ async def healthz() -> dict[str, str]:
     }
 
 
-@api.post("/ask")
+def enforce_limits(request: Request) -> None:
+    """Apply the access code, the per-client rate limit and the daily cap to one question."""
+    limiter.check(client_address(request), request.headers.get("x-access-code"))
+
+
+def git_commit() -> str:
+    """The deployed commit: `GIT_COMMIT` (set when the image is built), else `git rev-parse`."""
+    commit = os.environ.get("GIT_COMMIT", "").strip()
+    if commit:
+        return commit[:12]
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short=12", "HEAD"],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+    except OSError:
+        return "unknown"
+    return out.stdout.strip() or "unknown"
+
+
+def data_version(path: Path = CATALOGUE_JSON) -> dict[str, Any]:
+    """The published catalogue's contract version, table count and a digest of the table
+    versions (each `dataset_version` ends with the raw file's SHA-256 prefix)."""
+    try:
+        catalogue = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"contract_version": None, "tables": 0, "digest": None}
+    versions = sorted(f"{t['dataset_id']}={t['dataset_version']}" for t in catalogue["tables"])
+    return {
+        "contract_version": catalogue.get("contract_version"),
+        "tables": len(versions),
+        "digest": hashlib.sha256("\n".join(versions).encode()).hexdigest()[:12],
+    }
+
+
+def backends() -> dict[str, bool]:
+    """Whether the hosted LLM and Jev have what they need (no call is made)."""
+    return {
+        "llm_configured": AGENT_LLM == "live" and bool(os.environ.get("GOOGLE_CLOUD_PROJECT")),
+        "jev_configured": bool(os.environ.get("TYPESAFE_API_KEY")),
+    }
+
+
+@api.get("/status")
+async def status() -> dict[str, Any]:
+    """What is deployed and how much of today's question cap is used."""
+    return {
+        "status": "ok",
+        "app_version": __version__,
+        "git_commit": git_commit(),
+        "agent_mode": AGENT_LLM,
+        "agent_version": AGENT_VERSION,
+        "agent_variant": AGENT_VARIANT or "",
+        "data_version": data_version(),
+        **backends(),
+        "uptime_s": int(time.time() - STARTED),
+        "requests_today": limiter.requests_today(),
+        "daily_cap": limiter.daily_cap,
+        "rate_limit_per_min": limiter.per_minute,
+        "access_code_required": bool(limiter.access_code),
+    }
+
+
+@api.post("/ask", dependencies=[Depends(enforce_limits)])
 async def ask(request: AskRequest) -> dict[str, Any]:
     """Run one turn and return the reply with its evidence."""
     return await asyncio.to_thread(_run, request)
@@ -214,7 +298,7 @@ async def _events(request: AskRequest) -> AsyncIterator[dict[str, str]]:
             break
 
 
-@api.post("/stream")
+@api.post("/stream", dependencies=[Depends(enforce_limits)])
 async def stream(request: AskRequest) -> EventSourceResponse:
     """The same turn as server-sent events (`stage`, `answer` or `error`, then `done`)."""
     return EventSourceResponse(_events(request))

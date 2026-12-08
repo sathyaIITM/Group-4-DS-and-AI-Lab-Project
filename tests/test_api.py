@@ -13,8 +13,10 @@ pytestmark = pytest.mark.usefixtures("agent_cwd")
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     import app.api.main as api
+    from app.api.limits import Limiter
 
     monkeypatch.setattr(api, "AGENT_LLM", "stub")
+    monkeypatch.setattr(api, "limiter", Limiter(per_minute=0, daily_cap=0))  # 0 = no limit
     return TestClient(api.app)
 
 
@@ -68,3 +70,63 @@ def test_the_page_is_served(client: TestClient) -> None:
 
 def test_an_empty_question_is_rejected(client: TestClient) -> None:
     assert client.post("/ask", json={"question": ""}).status_code == 422
+
+
+def test_status_reports_versions_backends_and_the_cap(client: TestClient) -> None:
+    for path in ("/status", "/api/status"):
+        body = client.get(path).json()
+        assert body["status"] == "ok" and body["agent_mode"] == "stub"
+        assert body["git_commit"] and body["app_version"]
+        assert {"llm_configured", "jev_configured", "uptime_s", "requests_today"} <= set(body)
+        assert body["data_version"]["tables"] >= 1
+        assert len(body["data_version"]["digest"]) == 12
+
+
+def test_the_rate_limit_answers_429_with_a_plain_message(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.api.main as api
+    from app.api.limits import Limiter
+
+    monkeypatch.setattr(api, "limiter", Limiter(per_minute=2, daily_cap=0))
+    question = {"question": "Show monthly rainfall in Kerala"}
+    assert client.post("/api/ask", json=question).status_code == 200
+    assert client.post("/api/ask", json=question).status_code == 200
+    blocked = client.post("/api/ask", json=question)
+    assert blocked.status_code == 429 and "a minute" in blocked.json()["detail"]
+    assert blocked.headers["retry-after"]
+    other = client.post("/api/ask", json=question, headers={"X-Forwarded-For": "10.0.0.9"})
+    assert other.status_code == 200  # the limit is per client address
+
+
+def test_the_daily_cap_stops_every_client_and_shows_in_status(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.api.main as api
+    from app.api.limits import Limiter
+
+    monkeypatch.setattr(api, "limiter", Limiter(per_minute=0, daily_cap=1))
+    question = {"question": "Show monthly rainfall in Kerala"}
+    assert client.post("/api/ask", json=question).status_code == 200
+    blocked = client.post("/api/stream", json=question, headers={"X-Forwarded-For": "10.0.0.8"})
+    assert blocked.status_code == 429 and "daily limit" in blocked.json()["detail"]
+    status = client.get("/api/status").json()
+    assert status["requests_today"] == 1 and status["daily_cap"] == 1
+
+
+def test_an_access_code_is_required_when_set(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.api.main as api
+    from app.api.limits import Limiter
+
+    monkeypatch.setattr(api, "limiter", Limiter(per_minute=0, daily_cap=0, access_code="s3cret"))
+    question = {"question": "Show monthly rainfall in Kerala"}
+    assert client.post("/api/ask", json=question).status_code == 401
+    ok = client.post("/api/ask", json=question, headers={"X-Access-Code": "s3cret"})
+    assert ok.status_code == 200
+    assert client.get("/api/status").json()["access_code_required"] is True
+
+
+def test_a_question_over_2000_characters_is_rejected(client: TestClient) -> None:
+    assert client.post("/api/ask", json={"question": "x" * 2001}).status_code == 422

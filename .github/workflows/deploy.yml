@@ -1,0 +1,73 @@
+# Continuous deployment to the Compute Engine VM. Manual on purpose: each deployment rebuilds the
+# stack on a VM that spends cloud credit, so a person starts it (Actions tab > Deploy > Run
+# workflow) and names the commit, branch or tag. The VM pulls that ref and restarts; the job then
+# checks /api/status over HTTPS from outside.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   VM_HOST          external IP of the VM
+#   VM_USER          login user on the VM that owns ~/analyst and is in the docker group
+#   VM_SSH_KEY       private key (ed25519) whose public key is in the VM's ssh-keys metadata
+#   VM_KNOWN_HOSTS   output of `ssh-keyscan -t ed25519 <VM_HOST>` (pins the VM's host key)
+#   SITE_ADDRESS     the public host name, e.g. 34.93.10.20.sslip.io
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit to deploy (e.g. m6-freeze)"
+        required: true
+        default: docs/milestone-6
+
+concurrency:
+  group: deploy-vm
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    steps:
+      - name: Tests must pass on the ref first
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -e ".[dev,retrieval,eval]"
+          AGENT_LLM=stub python -m pytest -q
+
+      - name: Set up SSH
+        env:
+          KEY: ${{ secrets.VM_SSH_KEY }}
+          KNOWN: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+
+      - name: Deploy on the VM
+        env:
+          HOST: ${{ secrets.VM_HOST }}
+          USER_NAME: ${{ secrets.VM_USER }}
+          REF: ${{ inputs.ref }}
+        run: |
+          case "$REF" in *[!A-Za-z0-9._/-]*) echo "invalid ref"; exit 1;; esac
+          ssh -o BatchMode=yes "$USER_NAME@$HOST" "cd ~/analyst && git fetch --tags origin && deployment/deploy.sh '$REF'"
+
+      - name: Check the public URL
+        env:
+          SITE: ${{ secrets.SITE_ADDRESS }}
+        run: |
+          curl -fsS "https://$SITE/api/healthz"
+          curl -fsS "https://$SITE/api/status" | python -m json.tool
+          curl -fsS -o /dev/null -w "page: HTTP %{http_code}\n" "https://$SITE/"
