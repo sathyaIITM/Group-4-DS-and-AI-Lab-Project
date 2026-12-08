@@ -92,7 +92,22 @@ SECTION_4: dict[type[BaseModel], set[str]] = {
     # 4.5
     c.CheckOutcome: {"name", "passed", "failure_class", "expected", "observed", "detail"},
     c.CheckReport: {"outcomes", "verdict", "caveats", "retry_hint"},
-    c.NumberCheck: {"passed", "matched", "unmatched", "unit_or_direction_errors"},
+    # Milestone 6: ``trace`` added for the provenance report (item P7), with a default so that
+    # earlier run records still load.
+    c.NumberCheck: {"passed", "matched", "unmatched", "unit_or_direction_errors", "trace"},
+    c.NumberTrace: {
+        "text",
+        "value",
+        "matched",
+        "source",
+        "cell",
+        "derived_id",
+        "formula",
+        "inputs",
+        "conversion",
+        "evidence_value",
+        "tolerance",
+    },
     # 4.6
     c.SourceRef: {
         "dataset_id",

@@ -15,6 +15,7 @@ from analyst.agents.events import stage_event
 from analyst.agents.state import AnalystState
 from analyst.contracts import (
     Assumption,
+    CellRef,
     DerivedValue,
     InterpretationPlan,
     QueryIntent,
@@ -32,6 +33,7 @@ from analyst.tools.calc import (
 )
 from analyst.tools.checks import NOT_IN_RESULT, run_result_checks, verify_numbers
 from analyst.tools.codelists import codelist
+from analyst.tools.numbers import Evidence
 from analyst.tools.periods import is_now_mention, now_phrase
 from analyst.tools.resolve import resolve_plan, total_value
 from analyst.tools.sql_runner import ReadOnlyDatabase, SqlRejectedError, SqlTimeoutError, check_sql
@@ -335,6 +337,67 @@ def _descriptors(state: AnalystState, catalogue: Mapping[str, Mapping[str, Any]]
     if state.evidence is not None:
         texts += [str(source.model_dump()) for source in state.evidence.sources]
     return texts
+
+
+def _row_unit(
+    state: AnalystState, row: list[Any], names: list[str], units: Mapping[str, str]
+) -> str | None:
+    """The catalogue unit of a result row: its ``unit`` column, its indicator's unit, or the
+    plan's only indicator."""
+    if "unit" in names and isinstance(row[names.index("unit")], str):
+        return str(row[names.index("unit")])
+    if "indicator_id" in names:
+        return units.get(str(row[names.index("indicator_id")]))
+    if state.plan is not None and len(state.plan.indicators) == 1:
+        indicator = state.plan.indicators[0].indicator_id
+        return units.get(indicator) or state.plan.indicators[0].unit or None
+    return None
+
+
+def number_evidence(
+    state: AnalystState, catalogue: Mapping[str, Mapping[str, Any]]
+) -> list[Evidence]:
+    """Every number the narration may state: numeric result cells (with row, column and unit)
+    and derived values (with their id and input cells)."""
+    if state.result is None:
+        return []
+    names = [column.name for column in state.result.columns]
+    table = catalogue.get(state.plan.dataset_id, {}) if state.plan is not None else {}
+    units: Mapping[str, str] = table.get("indicator_units") or {}
+    evidence: list[Evidence] = []
+    for row_index, row in enumerate(state.result.rows):
+        unit = _row_unit(state, row, names, units)
+        for column_index, value in enumerate(row):
+            if isinstance(value, int | float) and not isinstance(value, bool):
+                evidence.append(
+                    Evidence(
+                        Decimal(str(value)),
+                        "cell",
+                        cell=CellRef(row=row_index, column=names[column_index]),
+                        unit=unit,
+                    )
+                )
+    for item in state.derived:
+        if item.output is not None:
+            evidence.append(
+                Evidence(
+                    item.output,
+                    "derived",
+                    derived_id=item.id,
+                    formula=item.op,
+                    inputs=tuple(item.inputs),
+                    unit=item.unit or None,
+                )
+            )
+    return evidence
+
+
+def _measure_columns(state: AnalystState) -> set[str]:
+    """The measure column of the result (for recomputed changes and shares), if there is one."""
+    if state.result is None or state.plan is None:
+        return set()
+    index = _value_column(state)
+    return {state.result.columns[index].name} if index is not None else set()
 
 
 PERIOD_TYPE_NAMES = set(get_args(PeriodType))
@@ -991,15 +1054,11 @@ def make_tool_nodes(deps: ToolNodeDependencies) -> dict[str, NodeFn]:
                     detail="missing narration or result",
                 )
             }
-        numeric: list[Any] = [
-            value
-            for row in state.result.rows
-            for value in row
-            if isinstance(value, int | float) and not isinstance(value, bool)
-        ]
-        numeric.extend(item.output for item in state.derived if item.output is not None)
         report = verify_numbers(
-            state.narration[-1].text, numeric, descriptors=_descriptors(state, deps.catalogue)
+            state.narration[-1].text,
+            number_evidence(state, deps.catalogue),
+            descriptors=_descriptors(state, deps.catalogue),
+            recompute_columns=_measure_columns(state),
         )
         return {
             "number_check": report,
