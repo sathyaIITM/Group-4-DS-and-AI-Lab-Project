@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import re
 import sqlite3
 import uuid
@@ -25,6 +26,7 @@ from analyst.agents.runlog import RunLogger
 from analyst.agents.state import AnalystState, RunConfig
 from analyst.contracts import Cause, Clarification, InterpretationPlan, MissingPart, ScreenResult
 from analyst.data.catalogue import Catalogue, load_catalogue
+from analyst.evidence.provenance import ProvenanceReport, build_provenance
 from analyst.inference.clarify import fixed_question, slot_detail
 from analyst.tools.catalogue_views import describe_table, search_listing
 from analyst.tools.charts import select_chart
@@ -552,14 +554,36 @@ def validate_existing_result_for_chart(state: AnalystState) -> dict[str, Any]:
     return update
 
 
+def provenance_of(state: AnalystState) -> ProvenanceReport | None:
+    """The provenance report of an answered turn; None without evidence. Never raises: a part
+    that cannot be built is listed in the report's gaps, and a report that cannot be built at
+    all leaves the answer as it is."""
+    if state.evidence is None:
+        return None
+    try:
+        return build_provenance(state.evidence, state, published_catalogue())
+    except Exception:
+        logging.getLogger(__name__).exception("provenance report not built for %s", state.run_id)
+        return None
+
+
 def assemble_answer_and_evidence_panel(state: AnalystState) -> dict[str, Any]:
-    """Assemble the final answer text, badge, chart and evidence reference."""
+    """Assemble the final answer text, badge, chart, evidence reference and provenance report."""
     text = state.narration[-1].text if state.narration else ""
     badge = state.confidence.badge if state.confidence else "not_verified"
+    report = provenance_of(state)
     return {
         "response_text": text,
         "outcome": "answered",
-        "events": stage_event(state, "assemble_answer_and_evidence_panel", "answer", badge=badge),
+        "provenance": report,
+        "events": stage_event(
+            state,
+            "assemble_answer_and_evidence_panel",
+            "answer",
+            badge=badge,
+            provenance=report.report_id if report else None,
+            provenance_gaps=len(report.gaps) if report else None,
+        ),
     }
 
 

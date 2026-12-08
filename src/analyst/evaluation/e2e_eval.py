@@ -232,6 +232,8 @@ def _case_result(state: Any, item: dict[str, Any]) -> dict[str, Any]:
         "chart_reason": state.chart.reason if state.chart else None,
         "plan_operation": state.plan.operation if state.plan else None,
         "number_trace": [t.model_dump(mode="json") for t in check.trace] if check else [],
+        # Evidence and Data Provenance Report (Milestone 6), for the demonstration set (P9).
+        "provenance": state.provenance.model_dump(mode="json") if state.provenance else None,
         **_interpretation_record(state),
         **gold_fields(item),
     }
