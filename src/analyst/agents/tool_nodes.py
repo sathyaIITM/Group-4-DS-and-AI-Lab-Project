@@ -18,8 +18,10 @@ from analyst.contracts import (
     CellRef,
     DerivedValue,
     InterpretationPlan,
+    NumberCheck,
     QueryIntent,
     UnresolvedSlot,
+    VerificationResult,
 )
 from analyst.contracts.common import PeriodType
 from analyst.tools.calc import (
@@ -32,6 +34,7 @@ from analyst.tools.calc import (
     share,
 )
 from analyst.tools.checks import NOT_IN_RESULT, run_result_checks, verify_numbers
+from analyst.tools.claims import check_claims
 from analyst.tools.codelists import codelist
 from analyst.tools.numbers import Evidence
 from analyst.tools.periods import is_now_mention, now_phrase
@@ -399,6 +402,31 @@ def _measure_columns(state: AnalystState) -> set[str]:
     index = _value_column(state)
     return {state.result.columns[index].name} if index is not None else set()
 
+
+def _plan_states(state: AnalystState) -> list[str]:
+    """States in the codes of planned districts and markets ("district:rajasthan/pratapgarh")."""
+    if state.plan is None:
+        return []
+    out = []
+    for place in state.plan.places:
+        _, _, path = place.code.partition(":")
+        if "/" in path:
+            out.append(path.split("/", 1)[0].replace("_", " "))
+    return out
+
+
+def _coverage_ranges(state: AnalystState, deps: ToolNodeDependencies) -> list[str]:
+    """The table's coverage as "1901-2017", which an answer may quote when naming the table."""
+    if state.plan is None:
+        return []
+    table = deps.catalogue.get(state.plan.dataset_id) or {}
+    start, end = str(table.get("coverage_start", ""))[:4], str(table.get("coverage_end", ""))[:4]
+    return [f"{start}-{end}"] if start and end else []
+
+
+# Versions in which the claim and intent check runs (v3 and v4 keep the stub, which skips it, so
+# their Milestone 5 results stay comparable).
+CLAIM_CHECK_VERSIONS = frozenset({"v5", "v6"})
 
 PERIOD_TYPE_NAMES = set(get_args(PeriodType))
 
@@ -1070,7 +1098,63 @@ def make_tool_nodes(deps: ToolNodeDependencies) -> dict[str, NodeFn]:
             ),
         }
 
+    def claim_check(state: AnalystState) -> dict[str, Any]:
+        """Check superlatives, directions, comparisons, places and periods of the narration
+        against the result and the plan (v5 onwards; earlier versions skip, as before)."""
+        numbers = state.number_check or NumberCheck(
+            passed=True, matched=[], unmatched=[], unit_or_direction_errors=[]
+        )
+        if state.config.version not in CLAIM_CHECK_VERSIONS:
+            skipped = VerificationResult(
+                numbers=numbers,
+                claims_supported=None,
+                unsupported_claims=[],
+                intent_aligned=None,
+                misaligned_slots=[],
+                score=None,
+                skipped_reason="version",
+            )
+            return {
+                "verification": skipped,
+                "events": stage_event(state, "verify_claim_support_and_intent", skipped="version"),
+            }
+        if not state.narration or state.result is None or state.plan is None:
+            return {
+                "events": stage_event(
+                    state, "verify_claim_support_and_intent", "failure", detail="missing inputs"
+                )
+            }
+        report = check_claims(
+            state.narration[-1].text,
+            [column.name for column in state.result.columns],
+            state.result.rows,
+            plan_places=[place.name for place in state.plan.places],
+            plan_periods=[(period.start, period.end) for period in state.plan.periods],
+            descriptors=[*_descriptors(state, deps.catalogue), *_coverage_ranges(state, deps)],
+            plan_states=_plan_states(state),
+        )
+        verification = VerificationResult(
+            numbers=numbers,
+            claims_supported=report.claims_supported,
+            unsupported_claims=report.unsupported_claims,
+            intent_aligned=report.intent_aligned,
+            misaligned_slots=report.misaligned_slots,
+            score=report.score,
+            skipped_reason=None,
+        )
+        return {
+            "verification": verification,
+            "events": stage_event(
+                state,
+                "verify_claim_support_and_intent",
+                supported=report.claims_supported,
+                aligned=report.intent_aligned,
+                decided=report.decided,
+            ),
+        }
+
     return {
+        "verify_claim_support_and_intent": claim_check,
         "resolve_places_periods_units": resolve,
         "validate_sql_with_sqlglot": validate_sql,
         "execute_read_only_duckdb": execute_sql,
