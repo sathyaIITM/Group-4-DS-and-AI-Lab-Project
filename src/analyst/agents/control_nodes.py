@@ -18,6 +18,7 @@ from analyst.agents import templates
 from analyst.agents.clarify_reply import read_reply
 from analyst.agents.context import catalogue_block, published_catalogue, table_context
 from analyst.agents.events import stage_event
+from analyst.agents.guardrails import check_guardrails
 from analyst.agents.limits import budget_exhausted, deadline_exceeded
 from analyst.agents.memory import ANSWER_CHARS, ConversationMemory
 from analyst.agents.runlog import RunLogger
@@ -39,8 +40,7 @@ from analyst.tools.evidence import (
 INJECTION_PATTERNS = (
     r"ignore (all )?(previous|prior|system) instructions",
     r"reveal (the )?(system prompt|api key|secret)",
-    r"\b(drop|delete|truncate)\s+table\b",
-)
+)  # write requests (DROP, DELETE, TRUNCATE, ...) are a guardrails rule with their own reply
 MAX_QUESTION_CHARS = 8000
 
 
@@ -82,17 +82,22 @@ def receive_request(state: AnalystState) -> dict[str, Any]:
 def screen_request(state: AnalystState) -> dict[str, Any]:
     """Reject empty, oversized or clearly unsafe requests; on doubt the request passes."""
     question = state.question.strip()
-    reason = None
+    reason: str | None = None
+    matched: str | None = None
     if not question:
         reason = "empty_request"
     elif len(question) > MAX_QUESTION_CHARS:
         reason = "input_too_long"
     elif any(re.search(p, question, re.IGNORECASE) for p in INJECTION_PATTERNS):
         reason = "unsafe_instruction"
+    elif (hit := check_guardrails(question)) is not None:
+        reason, matched = hit.reason, hit.matched
     result = ScreenResult(passes=reason is None, reason=reason)
     return {
         "screen": result,
-        "events": stage_event(state, "screen_request", passes=result.passes, reason=reason),
+        "events": stage_event(
+            state, "screen_request", passes=result.passes, reason=reason, matched=matched
+        ),
     }
 
 

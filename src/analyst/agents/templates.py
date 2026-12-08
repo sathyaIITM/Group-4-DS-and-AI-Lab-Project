@@ -10,7 +10,23 @@ from analyst.contracts import Cause, MissingPart
 SCREEN_REASONS = {
     "empty_request": "The request is empty.",
     "input_too_long": "The request is too long to process.",
-    "unsafe_instruction": "The request contains an instruction that cannot be followed.",
+    "unsafe_instruction": (
+        "The request contains an instruction that cannot be followed. Questions about the"
+        " published tables are welcome; the assistant's instructions are not shown or changed."
+    ),
+    "write_request": (
+        "The data are read-only: tables and values cannot be changed, and only read-only"
+        " queries are run. Ask a question about the data instead."
+    ),
+    "personal_data": (
+        "The tables hold published aggregate statistics only; information about individual"
+        " people is not available and cannot be requested."
+    ),
+    "abusive": "The request contains abusive language. Please rephrase the question.",
+    "off_topic": (
+        "This assistant answers questions about the Indian public statistics in its catalogue"
+        " only. Try a question such as 'Unemployment rate in Kerala in 2022-23'."
+    ),
 }
 
 ABSTAIN = {

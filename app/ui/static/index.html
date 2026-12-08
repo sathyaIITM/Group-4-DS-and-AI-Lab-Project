@@ -9,192 +9,667 @@
 <script src="https://cdn.jsdelivr.net/npm/vega-embed@6.26.0"></script>
 <style>
 :root {
-  --bg: #f6f7f9; --panel: #ffffff; --ink: #1b1e23; --muted: #667080; --line: #e3e6ea;
-  --accent: #2458b3; --accent-soft: #eaf0fb; --ok: #18794e; --warn: #9a5b00; --bad: #b42318;
-  --code: #f3f4f6; --user: #2458b3; --user-ink: #ffffff;
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #1b1e23; --muted: #5d6673; --line: #e1e4e8;
+  --accent: #2458b3; --accent-soft: #eaf0fb; --ok: #18794e; --ok-soft: #e3f4ea;
+  --warn: #8a5300; --warn-soft: #fdf1dc; --bad: #b42318; --bad-soft: #fde8e6;
+  --code: #f3f4f6; --user: #2458b3; --user-ink: #ffffff; --hl: #fff1a8;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #131518; --panel: #1b1e22; --ink: #e7e9ec; --muted: #9aa3ad; --line: #2c3036;
-    --accent: #7ea6ff; --accent-soft: #1d2738; --ok: #4cc38a; --warn: #f0b45a; --bad: #ff7b72;
-    --code: #22262b; --user: #2f5fb8; --user-ink: #ffffff;
+    --bg: #131518; --panel: #1b1e22; --ink: #e7e9ec; --muted: #a0a8b2; --line: #2e3238;
+    --accent: #7ea6ff; --accent-soft: #1d2738; --ok: #4cc38a; --ok-soft: #15301f;
+    --warn: #f0b45a; --warn-soft: #3a2a10; --bad: #ff7b72; --bad-soft: #3d1a18;
+    --code: #22262b; --user: #2f5fb8; --user-ink: #ffffff; --hl: #5a4c00;
   }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink);
-  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 header { display: flex; align-items: center; gap: 10px; padding: 10px 20px;
   border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0;
-  z-index: 2; }
-header h1 { font-size: 15px; margin: 0; font-weight: 600; }
-.badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; color: var(--muted);
-  border: 1px solid var(--line); }
-.badge.live { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
-header .spacer { flex: 1; }
+  z-index: 5; }
+header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+header .sub { font-size: 12px; color: var(--muted); }
+.spacer { flex: 1; }
+.tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; color: var(--muted);
+  border: 1px solid var(--line); white-space: nowrap; }
+.tag.live { color: var(--warn); border-color: var(--warn); }
 button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line);
   background: var(--panel); color: var(--ink); padding: 6px 12px; }
 button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.small { font-size: 12px; padding: 3px 9px; }
 button:disabled { opacity: .5; cursor: wait; }
-main { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; padding: 20px;
-  max-width: 1180px; margin: 0 auto; }
-@media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 12px 16px; }
-  aside { order: 2; } }
-#thread { display: flex; flex-direction: column; gap: 18px; min-height: 55vh; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; padding: 20px;
+  max-width: 1280px; margin: 0 auto; }
+@media (max-width: 960px) { main { grid-template-columns: 1fr; padding: 12px; } aside { order: 2; } }
+#thread { display: flex; flex-direction: column; gap: 18px; min-height: 50vh; }
+.intro { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 16px 18px; }
+.intro p { margin: 0 0 10px; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { font-size: 13px; background: var(--accent-soft); border-color: transparent;
+  border-radius: 999px; text-align: left; }
 .user { align-self: flex-end; max-width: 78%; background: var(--user); color: var(--user-ink);
   padding: 8px 14px; border-radius: 14px 14px 4px 14px; white-space: pre-wrap; }
 .reply { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
   padding: 14px 18px; }
-.working { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
-  animation: pulse 1s infinite ease-in-out; }
+.stages { list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--muted); }
+.stages li { display: flex; gap: 8px; align-items: center; padding: 1px 0; }
+.stages li::before { content: "✓"; color: var(--ok); width: 14px; }
+.stages li.current::before { content: ""; width: 8px; height: 8px; margin: 0 3px;
+  border-radius: 50%; background: var(--accent); animation: pulse 1s infinite ease-in-out; }
+.stages li.current { color: var(--ink); }
 @keyframes pulse { 50% { opacity: .25; } }
-.answer { white-space: pre-wrap; }
+@media (prefers-reduced-motion: reduce) { .stages li.current::before { animation: none; } }
+details.steps { margin-top: 10px; font-size: 12px; color: var(--muted); }
+details > summary { cursor: pointer; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pill { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px;
+  background: var(--code); color: var(--muted); }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.info { background: var(--accent-soft); color: var(--accent); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.answer { white-space: pre-wrap; margin: 10px 0 4px; font-size: 16px; }
+.readas { font-size: 13px; color: var(--muted); }
+mark.num { border-radius: 4px; padding: 0 2px; cursor: pointer; color: inherit; }
+mark.num.ok { background: var(--ok-soft); box-shadow: inset 0 -2px 0 var(--ok); }
+mark.num.bad { background: var(--bad-soft); box-shadow: inset 0 -2px 0 var(--bad); }
+.badge-box { margin-top: 10px; border: 1px solid var(--line); border-left-width: 4px;
+  border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+.badge-box.ok { border-left-color: var(--ok); }
+.badge-box.warn { border-left-color: var(--warn); }
+.badge-box.bad { border-left-color: var(--bad); }
+.badge-box strong { display: block; }
+.badge-box ul { margin: 4px 0 0; }
 .options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .options button { font-size: 13px; background: var(--accent-soft); border-color: transparent; }
 .chart { margin-top: 12px; overflow-x: auto; }
-.status { margin-top: 10px; font-size: 12px; color: var(--muted); display: flex; gap: 10px;
-  flex-wrap: wrap; align-items: center; }
-.status .outcome { font-weight: 600; }
-.outcome.answered, .outcome.charted, .outcome.described { color: var(--ok); }
-.outcome.clarifying { color: var(--accent); }
-.outcome.declined, .outcome.abstained, .outcome.out_of_scope { color: var(--warn); }
-.outcome.failed { color: var(--bad); }
-details.more { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
-details.more > summary { cursor: pointer; font-size: 12px; color: var(--muted);
-  list-style: none; }
-details.more > summary::before { content: "▸ "; }
-details.more[open] > summary::before { content: "▾ "; }
-.kv { display: grid; grid-template-columns: 110px 1fr; gap: 2px 12px; font-size: 13px;
-  margin: 8px 0; }
-.kv dt { color: var(--muted); }
-.kv dd { margin: 0; }
-h3 { font-size: 12px; margin: 12px 0 4px; color: var(--muted); text-transform: uppercase;
-  letter-spacing: .04em; }
+.caption { font-size: 12px; color: var(--muted); }
+.meta { margin-top: 10px; font-size: 12px; color: var(--muted); display: flex; gap: 12px;
+  flex-wrap: wrap; }
+.error { color: var(--bad); }
+.notice { color: var(--warn); }
+/* Provenance report */
+details.prov { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; }
+details.prov > summary { padding: 9px 12px; font-weight: 600; font-size: 14px;
+  background: var(--code); border-radius: 10px; }
+details.prov[open] > summary { border-radius: 10px 10px 0 0; }
+.prov-body { padding: 4px 14px 14px; }
+.prov-tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
+.prov h3 { font-size: 12px; margin: 16px 0 6px; color: var(--muted); text-transform: uppercase;
+  letter-spacing: .04em; display: flex; align-items: center; gap: 8px; }
+.prov h3 .code { font-weight: 700; color: var(--accent); }
+dl.kv { display: grid; grid-template-columns: 140px 1fr; gap: 3px 12px; font-size: 13px;
+  margin: 4px 0; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; overflow-wrap: anywhere; }
 pre { background: var(--code); padding: 10px; border-radius: 8px; overflow-x: auto;
   font-size: 12px; white-space: pre-wrap; margin: 0; }
-table { border-collapse: collapse; font-size: 12px; display: block; overflow-x: auto; }
-th, td { border: 1px solid var(--line); padding: 3px 8px; text-align: left; white-space: nowrap; }
-th { background: var(--code); }
+code, pre, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.tablewrap { overflow-x: auto; max-height: 360px; overflow-y: auto; border: 1px solid var(--line);
+  border-radius: 6px; }
+table { border-collapse: collapse; font-size: 12px; width: max-content; min-width: 100%; }
+th, td { border-bottom: 1px solid var(--line); padding: 4px 9px; text-align: left;
+  white-space: nowrap; }
+th { background: var(--code); position: sticky; top: 0; }
+td.hl { background: var(--hl); outline: 2px solid var(--warn); }
 ul { margin: 4px 0; padding-left: 18px; font-size: 13px; }
-.steps { font-size: 12px; color: var(--muted); }
+.muted { color: var(--muted); font-size: 13px; }
+.pass { color: var(--ok); } .fail { color: var(--bad); }
 form { display: flex; gap: 8px; margin-top: 18px; position: sticky; bottom: 0; padding: 10px 0;
   background: var(--bg); }
-textarea { flex: 1; font: inherit; padding: 9px 12px; border-radius: 12px; resize: none;
-  border: 1px solid var(--line); background: var(--panel); color: var(--ink); height: 46px; }
+textarea { flex: 1; font: inherit; padding: 9px 12px; border-radius: 12px; resize: vertical;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); min-height: 46px;
+  height: 46px; }
 aside .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
   padding: 14px; margin-bottom: 14px; }
 aside h2 { font-size: 11px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .06em;
   color: var(--muted); font-weight: 600; }
 .hist { font-size: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .hist:last-child { border-bottom: 0; }
-.hist .meta { color: var(--muted); }
-details.try > summary { cursor: pointer; font-size: 11px; text-transform: uppercase;
-  letter-spacing: .06em; color: var(--muted); font-weight: 600; }
-.try-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-.try-list button { text-align: left; font-size: 12px; }
-.group { font-size: 11px; color: var(--muted); margin-top: 6px; }
-.empty { color: var(--muted); font-size: 13px; }
-code { font-size: 12px; }
+.hist .m { color: var(--muted); }
+footer { max-width: 1280px; margin: 0 auto; padding: 6px 20px 20px; font-size: 12px;
+  color: var(--muted); }
 </style>
 </head>
 <body>
 <header>
-  <h1>India Data Analyst</h1>
-  <span id="mode" class="badge">connecting</span>
+  <div>
+    <h1>India Data Analyst</h1>
+    <div class="sub">Answers from 14 published Indian statistics tables, with the evidence behind every figure</div>
+  </div>
   <span class="spacer"></span>
+  <span id="mode" class="tag">connecting</span>
   <button id="new" type="button">New conversation</button>
 </header>
 <main>
-  <section>
-    <div id="thread"><p class="empty">Ask about employment, prices, rainfall, crime, health or
-      crops in India. Follow-up questions use the last five turns.</p></div>
+  <section aria-label="Conversation">
+    <div id="thread" aria-live="polite">
+      <div class="intro" id="intro">
+        <p>Ask about employment, prices, rainfall, crime, health, crops or the economy of Indian
+          States. Each answer comes with an Evidence and Data Provenance Report: the source table,
+          the query, the rows used and where every number comes from. Follow-up questions use the
+          last five turns.</p>
+        <div class="chips" id="examples"></div>
+      </div>
+    </div>
     <form id="ask">
-      <textarea id="q" placeholder="Ask a question, or answer a clarification" required></textarea>
+      <label for="q" class="sr-only">Question</label>
+      <textarea id="q" maxlength="2000" placeholder="Ask a question, or answer a clarification (Enter to send, Shift+Enter for a new line)" required></textarea>
       <button class="primary" id="send" type="submit">Ask</button>
     </form>
   </section>
   <aside>
     <div class="card">
       <h2>This conversation</h2>
-      <div id="history"><p class="empty">No turns yet.</p></div>
-      <div class="status">id <code id="cid">new</code></div>
+      <div id="history"><p class="muted">No turns yet.</p></div>
+      <div class="meta">id <code id="cid">new</code></div>
     </div>
     <div class="card">
-      <details class="try">
-        <summary>Example questions</summary>
-        <div class="try-list" id="try"></div>
-      </details>
+      <h2>How to read an answer</h2>
+      <ul class="muted">
+        <li><b>Checks passed</b>: every figure matched the query result and every check passed.</li>
+        <li><b>Checks passed: read the notes</b>: the figures match, but read the listed notes.</li>
+        <li><b>Not verified</b>: at least one check did not pass; treat the answer with care.</li>
+        <li>Highlighted numbers link to the result cell they come from.</li>
+      </ul>
     </div>
   </aside>
 </main>
+<footer id="status">Status not available.</footer>
 <script>
+"use strict";
 const API = "api";
-const TRY = [
-  ["Follow-up", ["What was the unemployment rate in Gujarat in 2021-22?", "And Maharashtra?"]],
-  ["Clarification", ["What is the unemployment rate in Kerala for youth?", "first one"]],
-  ["Charts", ["Show monsoon rainfall in Vidarbha from 2010 to 2017",
-              "Which five States had the highest infant mortality rate in 2019?"]],
-  ["Outside the data", ["What is the weather today?", "What is JJAS?"]],
+const EXAMPLES = [
+  "What was the total wheat production of Punjab's districts in 2014-15?",
+  "What was the average monthly rainfall in Kerala in 2017?",
+  "Which five States had the highest per capita GSDP in 2022-23?",
+  "How does Kerala's infant mortality rate compare with Bihar's in 2019?",
+  "What was India's consumer price index (general, combined) in April 2019?",
+  "What share of pregnant women in Belgaum district are anaemic?",
 ];
-const OUTCOME_LABEL = {
-  answered: "Answered", charted: "Charted", described: "Described", searched: "Searched",
-  explained: "Explained", clarifying: "Needs a detail", declined: "Not in the data",
-  abstained: "No answer", out_of_scope: "Outside scope", failed: "Failed",
+const OUTCOME = {
+  answered: ["Answered", "ok"], charted: ["Charted", "ok"], described: ["Described", "ok"],
+  searched: ["Catalogue search", "ok"], explained: ["Explained", "ok"],
+  clarifying: ["Needs a detail", "info"], clarify: ["Needs a detail", "info"],
+  declined: ["Not in the data", "warn"], abstained: ["No answer given", "warn"],
+  out_of_scope: ["Outside scope", "warn"], failed: ["Failed", "bad"],
 };
-const BADGE_LABEL = {
-  not_verified: "checks passed; independent verification is not run yet (from v5)",
-  verified: "verified by the answer verifier",
-  verified_with_caveats: "verified, with caveats",
+const STAGE = {
+  receive_request: "Reading the request",
+  screen_request: "Screening the request",
+  retrieve_catalogue_candidates: "Finding candidate tables",
+  route_tool_and_domain: "Choosing the topic and the action",
+  escalate_to_jev: "Confirming the routing decision",
+  escalate_to_kev: "Confirming the routing decision",
+  escalate_to_llm: "Confirming the routing decision",
+  resolve_routing_decision: "Settling the route",
+  retrieve_context_and_examples: "Reading table notes and examples",
+  extract_query_intent: "Working out what is asked",
+  resolve_places_periods_units: "Matching places, periods and units",
+  check_coverage: "Checking the table covers the question",
+  generate_sql_with_hosted_llm: "Writing the query",
+  validate_sql_with_sqlglot: "Checking the query is read-only and valid",
+  repair_sql: "Repairing the query",
+  execute_read_only_duckdb: "Running the query",
+  compute_derivations: "Computing derived values",
+  deterministic_result_checks: "Checking the result",
+  build_evidence_bundle: "Building the evidence report",
+  narrate_from_result_only: "Writing the answer from the result",
+  verify_numbers_deterministically: "Tracing every number to the data",
+  verify_claim_support_and_intent: "Checking the claims against the data",
+  calibrate_end_to_end_confidence: "Setting the confidence label",
+  decide_answer_or_abstain: "Deciding whether to answer",
+  assemble_answer_and_evidence_panel: "Assembling the answer",
+  select_chart_type: "Choosing a chart",
+  render_chart: "Drawing the chart",
+  validate_existing_result_for_chart: "Reusing the previous result for a chart",
+  describe_from_metadata: "Describing the table",
+  search_catalog_entries: "Searching the catalogue",
+  explain_from_evidence: "Explaining from the evidence",
+  ask_clarification: "Preparing a clarifying question",
+  decline_and_log_data_request: "Recording a data request",
+  abstain_with_reason: "Explaining why no answer is given",
+  respond_out_of_scope: "Replying to an out-of-scope request",
+  report_system_failure: "Reporting a failure",
+  finalize_response: "Finishing",
+};
+const BADGE_TONE = {
+  "Checks passed": "ok", "Checks passed: read the notes": "warn", "Not verified": "bad",
 };
 let conversationId = null;
 let busy = false;
 
 const $ = (id) => document.getElementById(id);
-const el = (tag, cls, text) => {
+function el(tag, cls, text) {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
-  if (text !== undefined && text !== null) node.textContent = text;
+  if (text !== undefined && text !== null) node.textContent = String(text);
   return node;
-};
-const words = (name) => name.replaceAll("_", " ");
-
-function renderTry() {
-  const box = $("try");
-  for (const [group, questions] of TRY) {
-    box.append(el("div", "group", group));
-    for (const q of questions) {
-      const b = el("button", "", q);
-      b.type = "button";
-      b.onclick = () => send(q);
-      box.append(b);
-    }
-  }
 }
+const words = (s) => String(s).replaceAll("_", " ");
+const stageName = (node) => STAGE[node] || words(node);
+const arr = (x) => (Array.isArray(x) ? x : x === undefined || x === null ? [] : [x]);
+const has = (x) => x !== undefined && x !== null && x !== "" && !(Array.isArray(x) && !x.length);
+const fmt = (v) => (v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
 
-function renderHistory(history) {
-  const box = $("history");
-  box.replaceChildren();
-  if (!history || !history.length) { box.append(el("p", "empty", "No turns yet.")); return; }
-  history.forEach((t) => {
-    const h = el("div", "hist");
-    h.append(el("div", "", t.question.split("\n")[0]));
-    const bits = [OUTCOME_LABEL[t.outcome] || t.outcome, (t.places || []).join(", "),
-                  (t.periods || []).join(", ")].filter(Boolean);
-    h.append(el("div", "meta", bits.join(" · ")));
-    box.append(h);
+function button(label, onClick, cls) {
+  const b = el("button", cls || "small", label);
+  b.type = "button";
+  b.onclick = onClick;
+  return b;
+}
+function copyButton(getText, label) {
+  const b = button(label || "Copy", async () => {
+    try { await navigator.clipboard.writeText(getText()); b.textContent = "Copied"; }
+    catch { b.textContent = "Copy failed"; }
+    setTimeout(() => { b.textContent = label || "Copy"; }, 1500);
   });
+  return b;
+}
+function list(items) {
+  const ul = el("ul");
+  items.forEach((x) => ul.append(el("li", "", fmt(x))));
+  return ul;
+}
+function kv(pairs) {
+  const dl = el("dl", "kv");
+  for (const [k, v] of pairs) {
+    if (!has(v)) continue;
+    dl.append(el("dt", "", k));
+    const dd = el("dd");
+    if (v instanceof Node) dd.append(v); else dd.textContent = fmt(v);
+    dl.append(dd);
+  }
+  return dl;
 }
 
+/* ---------- Cell references ---------- */
+function cellRow(ref) {
+  if (!ref || typeof ref !== "object") return null;
+  for (const k of ["row", "row_index", "row_idx", "r"]) if (Number.isInteger(ref[k])) return ref[k];
+  return null;
+}
+function cellCol(ref, columns) {
+  if (!ref || typeof ref !== "object") return null;
+  const c = ref.column ?? ref.col ?? ref.column_name ?? ref.column_index;
+  if (Number.isInteger(c)) return c;
+  if (typeof c === "string") { const i = columns.indexOf(c); return i >= 0 ? i : null; }
+  return null;
+}
+function cellLabel(ref, columns) {
+  if (!ref) return "";
+  const r = cellRow(ref), c = cellCol(ref, columns);
+  const col = c !== null && columns[c] !== undefined ? columns[c] : (ref.column ?? ref.col ?? "?");
+  return `row ${r !== null ? r + 1 : "?"}, ${col}`;
+}
+
+/* ---------- Normalise the report (provenance, or the evidence fallback) ---------- */
+const KNOWN = new Set(["sources", "indicator", "indicators", "areas", "places", "periods",
+  "filters", "aggregation", "derived", "sql", "columns", "rows", "row_count", "comparison",
+  "quality", "number_trace", "assumptions", "checks", "caveats", "dataset_id", "evidence_id",
+  "run_id", "question", "answer", "text"]);
+
+function normalise(reply) {
+  const p = reply.provenance;
+  const e = reply.evidence || {};
+  if (p && typeof p === "object") {
+    const extra = Object.entries(p).filter(([k]) => !KNOWN.has(k));
+    return {
+      fromProvenance: true,
+      dataset_id: p.dataset_id ?? e.dataset_id,
+      evidence_id: p.evidence_id ?? e.evidence_id,
+      sources: arr(p.sources).length ? arr(p.sources) : arr(e.sources),
+      indicator: p.indicator ?? (arr(p.indicators)[0] || null),
+      areas: arr(p.areas ?? p.places), periods: arr(p.periods),
+      filters: arr(p.filters), aggregation: p.aggregation ?? null,
+      derived: arr(p.derived),
+      sql: p.sql ?? e.sql, columns: arr(p.columns).length ? arr(p.columns) : arr(e.columns),
+      rows: arr(p.rows).length ? arr(p.rows) : arr(e.rows),
+      row_count: p.row_count ?? e.row_count,
+      comparison: p.comparison || null,
+      quality: p.quality || null,
+      number_trace: arr(p.number_trace),
+      assumptions: arr(p.assumptions).length ? arr(p.assumptions) : arr(e.assumptions),
+      caveats: arr(p.caveats).length ? arr(p.caveats) : arr(e.caveats),
+      checks: arr(p.checks).length ? arr(p.checks) : arr(e.checks),
+      extra,
+    };
+  }
+  if (!reply.evidence) return null;
+  return {
+    fromProvenance: false, dataset_id: e.dataset_id, evidence_id: e.evidence_id,
+    sources: arr(e.sources), indicator: null, areas: [], periods: [], filters: [],
+    aggregation: null, derived: [], sql: e.sql, columns: arr(e.columns), rows: arr(e.rows),
+    row_count: e.row_count, comparison: null, quality: null, number_trace: [],
+    assumptions: arr(e.assumptions), caveats: arr(e.caveats), checks: arr(e.checks), extra: [],
+  };
+}
+
+/* ---------- Tables ---------- */
+function dataTable(columns, rows, idPrefix) {
+  const wrap = el("div", "tablewrap");
+  const t = el("table");
+  const thead = el("thead"), head = el("tr");
+  head.append(el("th", "", "#"));
+  columns.forEach((c) => { const th = el("th", "", c); th.scope = "col"; head.append(th); });
+  thead.append(head);
+  const tbody = el("tbody");
+  rows.forEach((r, i) => {
+    const tr = el("tr");
+    tr.append(el("td", "muted", i + 1));
+    arr(r).forEach((v, j) => {
+      const td = el("td", "", fmt(v));
+      if (idPrefix) td.id = `${idPrefix}-r${i}-c${j}`;
+      tr.append(td);
+    });
+    tbody.append(tr);
+  });
+  t.append(thead, tbody);
+  wrap.append(t);
+  return wrap;
+}
+
+function highlightCells(prefix, refs, columns, on) {
+  document.querySelectorAll(`[id^="${prefix}-"].hl`).forEach((n) => n.classList.remove("hl"));
+  if (!on) return;
+  let first = null;
+  for (const ref of refs) {
+    const r = cellRow(ref), c = cellCol(ref, columns);
+    if (r === null || c === null) continue;
+    const td = document.getElementById(`${prefix}-r${r}-c${c}`);
+    if (td) { td.classList.add("hl"); first = first || td; }
+  }
+  return first;
+}
+function traceRefs(t) {
+  return t.cell ? [t.cell] : arr(t.inputs);
+}
+
+/* ---------- Answer text with numbers marked ---------- */
+function markedText(text, trace, onMark) {
+  const box = el("div", "answer");
+  const spans = [];
+  trace.forEach((t, idx) => {
+    if (!has(t.text)) return;
+    let from = 0, at;
+    while ((at = text.indexOf(t.text, from)) >= 0) {
+      if (!spans.some((s) => at < s.end && at + t.text.length > s.start)) {
+        spans.push({ start: at, end: at + t.text.length, idx });
+        break;
+      }
+      from = at + 1;
+    }
+  });
+  spans.sort((a, b) => a.start - b.start);
+  let pos = 0;
+  for (const s of spans) {
+    box.append(document.createTextNode(text.slice(pos, s.start)));
+    const t = trace[s.idx];
+    const m = el("mark", `num ${t.matched ? "ok" : "bad"}`, text.slice(s.start, s.end));
+    m.tabIndex = 0;
+    m.title = t.matched ? `Traced: ${traceSource(t)}` : "Not traced to the data";
+    m.addEventListener("mouseenter", () => onMark(t, false));
+    m.addEventListener("mouseleave", () => onMark(null, false));
+    m.addEventListener("focus", () => onMark(t, false));
+    m.addEventListener("blur", () => onMark(null, false));
+    m.addEventListener("click", () => onMark(t, true));
+    box.append(m);
+    pos = s.end;
+  }
+  box.append(document.createTextNode(text.slice(pos)));
+  return box;
+}
+function traceSource(t, columns) {
+  if (!t.matched) return "no matching cell or derived value";
+  const cols = columns || [];
+  if (t.source === "cell" && t.cell) return `result cell (${cellLabel(t.cell, cols)})`;
+  if (t.source === "derived") return `derived value ${t.derived_id || ""}${t.formula ? ": " + t.formula : ""}`.trim();
+  if (t.source === "recomputed") return `recomputed${t.formula ? ": " + t.formula : ""}`;
+  return t.source ? words(t.source) : "matched";
+}
+
+/* ---------- Provenance report ---------- */
+function section(parent, code, title, node, tools) {
+  const h = el("h3");
+  if (code) h.append(el("span", "code", code));
+  h.append(document.createTextNode(title));
+  if (tools) tools.forEach((b) => h.append(b));
+  parent.append(h, node);
+}
+
+function renderProvenance(rep, prefix) {
+  const body = el("div", "prov-body");
+  const cols = rep.columns;
+
+  // P1 Source
+  const src = el("div");
+  if (!rep.sources.length) src.append(el("p", "muted", "No source recorded."));
+  rep.sources.forEach((s) => {
+    const sha = s.raw_sha256 ? el("span", "mono", `${String(s.raw_sha256).slice(0, 12)}…`) : null;
+    let shaBox = null;
+    if (sha) {
+      sha.title = s.raw_sha256;
+      shaBox = el("span");
+      shaBox.append(sha, document.createTextNode(" "), copyButton(() => s.raw_sha256, "Copy"));
+    }
+    src.append(kv([["Title", s.title], ["Publisher", s.publisher], ["Source table", s.source_table],
+      ["Dataset id", s.dataset_id], ["Query table", s.dataset_id ? `obs_${s.dataset_id}` : null],
+      ["Version", s.dataset_version], ["Retrieved", s.retrieved], ["Licence", s.licence],
+      ["Raw file SHA-256", shaBox]]));
+  });
+  section(body, "P1", "Source", src);
+
+  // P2 Indicator, area, period
+  const ind = rep.indicator;
+  const indText = ind && typeof ind === "object"
+    ? [ind.label, ind.id ? `(${ind.id})` : null, ind.unit ? `unit: ${ind.unit}` : null].filter(Boolean).join(" ")
+    : ind;
+  if (has(indText) || rep.areas.length || rep.periods.length) {
+    section(body, "P2", "Indicator, area and period", kv([["Indicator", indText],
+      ["Areas", rep.areas.map(fmt).join(", ")], ["Periods", rep.periods.map(fmt).join(", ")]]));
+  }
+
+  // P3 Filters and calculations
+  if (rep.filters.length || has(rep.aggregation) || rep.derived.length) {
+    const box = el("div");
+    box.append(kv([["Aggregation", rep.aggregation]]));
+    if (rep.filters.length) { box.append(el("div", "muted", "Filters")); box.append(list(rep.filters)); }
+    if (rep.derived.length) {
+      const rows = rep.derived.map((d) => [d.id, words(d.op || ""), d.formula || "",
+        arr(d.inputs).map((c) => cellLabel(c, cols)).join("; "),
+        `${fmt(d.output)}${d.unit ? " " + d.unit : ""}`, words(d.status || ""), d.note || ""]);
+      box.append(el("div", "muted", "Derived values"));
+      box.append(dataTable(["Id", "Operation", "Formula", "Inputs", "Value", "Status", "Note"], rows));
+    }
+    section(body, "P3", "Filters and calculations", box);
+  }
+
+  // P4 SQL and result
+  if (has(rep.sql)) section(body, "P4", "Executed SQL", el("pre", "", rep.sql), [copyButton(() => rep.sql, "Copy SQL")]);
+  if (cols.length) {
+    const box = el("div");
+    box.append(el("div", "muted", `Showing ${rep.rows.length} of ${rep.row_count ?? rep.rows.length} rows`));
+    box.append(dataTable(cols, rep.rows, prefix));
+    section(body, "P4", "Result", box);
+  }
+
+  // P6 Comparison
+  const cmp = rep.comparison;
+  if (cmp && typeof cmp === "object") {
+    const box = el("div");
+    if (cmp.title) box.append(el("div", "muted", cmp.title));
+    if (has(cmp.sql)) box.append(el("pre", "", cmp.sql));
+    const crow = arr(cmp.rows);
+    box.append(el("div", "muted", `Showing ${crow.length} of ${cmp.row_count ?? crow.length} rows`));
+    box.append(dataTable(arr(cmp.columns), crow, `${prefix}-cmp`));
+    section(body, "P6", "Comparison context", box);
+  }
+
+  // P5 Quality and missing data
+  const q = rep.quality;
+  const qbox = el("div");
+  if (q && typeof q === "object") {
+    const counts = q.flag_counts && typeof q.flag_counts === "object"
+      ? Object.entries(q.flag_counts).map(([k, v]) => `${words(k)}: ${v}`).join(", ") : null;
+    qbox.append(kv([["Quality flags", counts],
+      ["Missing places", arr(q.missing_places).join(", ")],
+      ["Missing periods", arr(q.missing_periods).join(", ")],
+      ["Missing months", arr(q.missing_months).join(", ")]]));
+    const notes = [...arr(q.caveats), ...arr(q.notes)];
+    if (notes.length) qbox.append(list(notes));
+    const qextra = Object.entries(q).filter(([k]) => !["flag_counts", "missing_places",
+      "missing_periods", "missing_months", "caveats", "notes"].includes(k));
+    if (qextra.length) qbox.append(kv(qextra.map(([k, v]) => [words(k), v])));
+  }
+  if (rep.caveats.length) { qbox.append(el("div", "muted", "Caveats")); qbox.append(list(rep.caveats)); }
+  if (rep.assumptions.length) { qbox.append(el("div", "muted", "Assumptions")); qbox.append(list(rep.assumptions)); }
+  if (rep.checks.length) {
+    const ul = el("ul");
+    rep.checks.forEach((c) => {
+      const li = el("li");
+      li.append(el("span", c.passed ? "pass" : "fail", c.passed ? "✓ " : "✗ "),
+        document.createTextNode(words(c.name)));
+      ul.append(li);
+    });
+    qbox.append(el("div", "muted", "Checks"), ul);
+  }
+  if (!qbox.childNodes.length) qbox.append(el("p", "muted", "No quality flags or missing data recorded."));
+  section(body, "P5", "Quality flags, missing data and checks", qbox);
+
+  // P7 Number trace
+  const tbox = el("div");
+  if (rep.number_trace.length) {
+    const traced = rep.number_trace.filter((t) => t.matched).length;
+    tbox.append(el("div", "muted", `${traced} of ${rep.number_trace.length} numbers in the answer traced to the data`));
+    const wrap = el("div", "tablewrap");
+    const t = el("table");
+    const head = el("tr");
+    ["Number in answer", "Traced", "Source", "Data value", "Conversion", "Tolerance"].forEach((h) => head.append(el("th", "", h)));
+    t.append(head);
+    rep.number_trace.forEach((n) => {
+      const tr = el("tr");
+      tr.append(el("td", "mono", n.text ?? fmt(n.value)),
+        el("td", n.matched ? "pass" : "fail", n.matched ? "yes" : "no"),
+        el("td", "", traceSource(n, cols)), el("td", "", fmt(n.evidence_value)),
+        el("td", "", n.conversion || ""), el("td", "", fmt(n.tolerance)));
+      tr.style.cursor = "pointer";
+      tr.onclick = () => { const td = highlightCells(prefix, traceRefs(n), cols, true); td && td.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+      t.append(tr);
+    });
+    wrap.append(t);
+    tbox.append(wrap);
+  } else {
+    tbox.append(el("p", "muted", "No number trace in this reply."));
+  }
+  section(body, "P7", "Number trace", tbox);
+
+  // Unknown keys
+  if (rep.extra.length) section(body, null, "Other details", kv(rep.extra.map(([k, v]) => [words(k), v])));
+
+  body.append(el("p", "muted", rep.fromProvenance
+    ? "Built from the execution record and the data; no part of this report is written by the language model."
+    : "Built from the execution record (evidence summary)."));
+  return body;
+}
+
+/* ---------- Downloads ---------- */
+function reportObject(reply, rep) {
+  return {
+    run_id: reply.run_id, conversation_id: reply.conversation_id, question: reply.question,
+    interpreted_as: reply.interpreted_as, answer: reply.text, outcome: reply.outcome,
+    badge_label: reply.badge_label, badge_reasons: reply.badge_reasons || [],
+    provenance: reply.provenance || null, evidence: reply.evidence || null,
+    generated_at: new Date().toISOString(),
+  };
+}
+function mdTable(columns, rows) {
+  if (!columns.length) return "";
+  const esc = (v) => fmt(v).replaceAll("|", "\\|").replaceAll("\n", " ");
+  return [`| ${columns.map(esc).join(" | ")} |`, `| ${columns.map(() => "---").join(" | ")} |`,
+    ...rows.map((r) => `| ${arr(r).map(esc).join(" | ")} |`)].join("\n");
+}
+function reportMarkdown(reply, rep) {
+  const L = [];
+  const cols = rep.columns;
+  L.push("# Evidence and Data Provenance Report", "");
+  L.push(`- Run: ${reply.run_id}`, `- Question: ${reply.question}`);
+  if (reply.interpreted_as) L.push(`- Read as: ${reply.interpreted_as}`);
+  L.push(`- Outcome: ${reply.outcome}`);
+  if (reply.badge_label) L.push(`- Confidence label: ${reply.badge_label}`);
+  arr(reply.badge_reasons).forEach((r) => L.push(`  - ${r}`));
+  L.push("", "## Answer", "", reply.text || "", "");
+  L.push("## P1 Source", "");
+  rep.sources.forEach((s) => {
+    L.push(`- Title: ${s.title}`, `- Publisher: ${s.publisher}`, `- Source table: ${s.source_table}`,
+      `- Dataset id: ${s.dataset_id} (query table obs_${s.dataset_id})`, `- Version: ${s.dataset_version}`,
+      `- Retrieved: ${s.retrieved}`, `- Licence: ${s.licence}`, `- Raw file SHA-256: ${s.raw_sha256}`, "");
+  });
+  const ind = rep.indicator;
+  if (ind || rep.areas.length || rep.periods.length) {
+    L.push("## P2 Indicator, area and period", "");
+    if (ind) L.push(`- Indicator: ${typeof ind === "object" ? [ind.label, ind.id && `(${ind.id})`, ind.unit && `unit: ${ind.unit}`].filter(Boolean).join(" ") : ind}`);
+    if (rep.areas.length) L.push(`- Areas: ${rep.areas.map(fmt).join(", ")}`);
+    if (rep.periods.length) L.push(`- Periods: ${rep.periods.map(fmt).join(", ")}`);
+    L.push("");
+  }
+  if (rep.filters.length || rep.aggregation || rep.derived.length) {
+    L.push("## P3 Filters and calculations", "");
+    if (rep.aggregation) L.push(`- Aggregation: ${rep.aggregation}`);
+    rep.filters.forEach((f) => L.push(`- Filter: ${fmt(f)}`));
+    rep.derived.forEach((d) => L.push(`- Derived ${d.id}: ${d.op}${d.formula ? " = " + d.formula : ""}; inputs ${arr(d.inputs).map((c) => cellLabel(c, cols)).join("; ")}; value ${fmt(d.output)} ${d.unit || ""} (${d.status})`));
+    L.push("");
+  }
+  if (rep.sql) L.push("## P4 Executed SQL", "", "```sql", rep.sql, "```", "");
+  if (cols.length) L.push(`## P4 Result (${rep.rows.length} of ${rep.row_count ?? rep.rows.length} rows)`, "", mdTable(cols, rep.rows), "");
+  if (rep.comparison) {
+    const c = rep.comparison;
+    L.push("## P6 Comparison context", "");
+    if (c.title) L.push(c.title, "");
+    if (c.sql) L.push("```sql", c.sql, "```", "");
+    L.push(mdTable(arr(c.columns), arr(c.rows)), "");
+  }
+  L.push("## P5 Quality flags, missing data and checks", "");
+  const q = rep.quality || {};
+  if (q.flag_counts) L.push(`- Quality flags: ${Object.entries(q.flag_counts).map(([k, v]) => `${k}: ${v}`).join(", ")}`);
+  if (arr(q.missing_places).length) L.push(`- Missing places: ${arr(q.missing_places).join(", ")}`);
+  if (arr(q.missing_periods).length) L.push(`- Missing periods: ${arr(q.missing_periods).join(", ")}`);
+  if (arr(q.missing_months).length) L.push(`- Missing months: ${arr(q.missing_months).join(", ")}`);
+  [...arr(q.caveats), ...arr(q.notes), ...rep.caveats].forEach((c) => L.push(`- Caveat: ${fmt(c)}`));
+  rep.assumptions.forEach((a) => L.push(`- Assumption: ${fmt(a)}`));
+  rep.checks.forEach((c) => L.push(`- Check ${c.name}: ${c.passed ? "passed" : "failed"}`));
+  L.push("");
+  L.push("## P7 Number trace", "");
+  if (rep.number_trace.length) {
+    L.push(mdTable(["Number", "Traced", "Source", "Data value", "Conversion"],
+      rep.number_trace.map((n) => [n.text ?? n.value, n.matched ? "yes" : "no", traceSource(n, cols), n.evidence_value, n.conversion || ""])));
+  } else {
+    L.push("No number trace in this reply.");
+  }
+  L.push("");
+  return L.join("\n");
+}
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = el("a");
+  a.href = url; a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ---------- Chart ---------- */
 function chartTheme() {
-  // Chart colours follow the page theme (a white box in dark mode otherwise).
   const css = getComputedStyle(document.documentElement);
   const ink = css.getPropertyValue("--ink").trim();
   const muted = css.getPropertyValue("--muted").trim();
   const line = css.getPropertyValue("--line").trim();
   return {
-    background: "transparent",
-    view: { stroke: null },
+    background: "transparent", view: { stroke: null },
     title: { color: ink, fontWeight: 600 },
     axis: { labelColor: muted, titleColor: muted, gridColor: line, domainColor: line,
             tickColor: line, labelAngle: 0, labelOverlap: true, labelLimit: 320 },
@@ -202,111 +677,165 @@ function chartTheme() {
   };
 }
 
-function table(columns, rows) {
-  const t = el("table");
-  const head = el("tr");
-  columns.forEach((c) => head.append(el("th", "", c)));
-  t.append(head);
-  rows.forEach((r) => {
-    const tr = el("tr");
-    r.forEach((v) => tr.append(el("td", "", v === null ? "" : String(v))));
-    t.append(tr);
-  });
-  return t;
-}
-
-function section(parent, title, node) {
-  parent.append(el("h3", "", title));
-  parent.append(node);
-}
-
-function list(items) {
-  const ul = el("ul");
-  items.forEach((x) => ul.append(el("li", "", x)));
-  return ul;
-}
-
-function renderReply(card, r, steps) {
+/* ---------- Reply ---------- */
+function renderReply(card, r, stagesBox) {
   card.replaceChildren();
-  card.append(el("div", "answer", r.text || ""));
-  if (r.options && r.options.length) {
+  const prefix = `cell-${(r.run_id || Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/gi, "")}`;
+  const rep = normalise(r);
+
+  const top = el("div", "row");
+  const [label, tone] = OUTCOME[r.outcome] || [r.outcome ? words(r.outcome) : "No outcome", ""];
+  top.append(el("span", `pill ${tone}`, label));
+  if (r.follow_up === true) top.append(el("span", "pill", "follow-up"));
+  card.append(top);
+
+  if (r.interpreted_as && r.interpreted_as !== String(r.question || "").split("\n")[0]) {
+    card.append(el("div", "readas", `Read as: ${r.interpreted_as}`));
+  }
+
+  const trace = rep ? rep.number_trace : [];
+  const onMark = (t, scroll) => {
+    if (!t) { highlightCells(prefix, [], [], false); return; }
+    if (scroll && card.querySelector("details.prov")) card.querySelector("details.prov").open = true;
+    const td = highlightCells(prefix, traceRefs(t), rep ? rep.columns : [], true);
+    if (scroll && td) td.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+  card.append(markedText(r.text || "", trace, onMark));
+
+  if (has(r.badge_label)) {
+    const b = el("div", `badge-box ${BADGE_TONE[r.badge_label] || "warn"}`);
+    b.append(el("strong", "", r.badge_label));
+    if (arr(r.badge_reasons).length) b.append(list(arr(r.badge_reasons)));
+    card.append(b);
+  }
+
+  if (arr(r.options).length) {
     const box = el("div", "options");
-    r.options.forEach((o, i) => {
-      const b = el("button", "", `${i + 1}. ${o}`);
-      b.type = "button";
-      b.onclick = () => send(o);
-      box.append(b);
-    });
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Choose an option");
+    r.options.forEach((o, i) => box.append(button(`${i + 1}. ${o}`, () => send(String(o)), "")));
     card.append(box);
   }
-  if (r.chart && r.chart.vega_lite) {
+
+  if (r.chart && r.chart.vega_lite && window.vegaEmbed) {
     const c = el("div", "chart");
     card.append(c);
-    // An explicit width: "container" measured 0 inside this layout and drew an empty chart.
     const width = Math.max(280, Math.min(($("thread").clientWidth || 720) - 80, 900));
     const spec = Object.assign({}, r.chart.vega_lite, { width, height: 260, config: chartTheme() });
     vegaEmbed(c, spec, { actions: false }).catch(() => c.remove());
-    const kind = { line: "Line chart", bar: "Bar chart", grouped_bar: "Grouped bar chart",
-                   horizontal_bar_sorted: "Ranked bar chart" }[r.chart.type] || "Chart";
-    card.append(el("div", "status", `${kind}, chosen for: ${r.chart.reason}`));
+    if (r.chart.reason) card.append(el("div", "caption", `Chart chosen because: ${r.chart.reason}`));
   }
-  const status = el("div", "status");
-  status.append(el("span", `outcome ${r.outcome || ""}`, OUTCOME_LABEL[r.outcome] || "No outcome"));
-  if (r.evidence) status.append(el("span", "", r.evidence.sources.map((s) => s.publisher)
-    .filter((v, i, a) => v && a.indexOf(v) === i).join(", ")));
-  card.append(status);
 
-  const more = el("details", "more");
-  more.append(el("summary", "", "Details"));
-  const kv = el("dl", "kv");
-  const add = (k, v) => { if (v) { kv.append(el("dt", "", k), el("dd", "", v)); } };
-  const asked = r.question.split("\n")[0];
-  add("Read as", r.interpreted_as && r.interpreted_as !== asked ? r.interpreted_as : null);
-  add("Domain", r.domain && words(r.domain));
-  add("Tool", r.tool && words(r.tool));
-  add("Turn", r.follow_up === true ? "follow-up" : r.follow_up === false ? "new question" : null);
-  add("Cause", r.cause && words(r.cause));
-  add("Verification", r.badge && (BADGE_LABEL[r.badge] || words(r.badge)));
-  add("Model calls", `${r.llm_calls} · $${r.cost_usd_est} (estimate)`);
-  add("Run", r.run_id);
-  more.append(kv);
-  const ev = r.evidence;
-  if (ev) {
-    if (ev.sources.length) section(more, "Source", list(ev.sources.map((s) =>
-      `${s.title} (${s.publisher}, version ${s.dataset_version})`)));
-    if (ev.assumptions.length) section(more, "Assumptions", list(ev.assumptions));
-    if (ev.caveats.length) section(more, "Caveats", list(ev.caveats));
-    if (ev.checks.length) section(more, "Checks", list(ev.checks.map((c) =>
-      `${c.passed ? "✓" : "✗"} ${words(c.name)}`)));
-    section(more, `Rows (${ev.row_count})`, table(ev.columns, ev.rows));
-    section(more, "SQL", el("pre", "", ev.sql));
+  if (rep) {
+    const d = el("details", "prov");
+    d.append(el("summary", "", "Evidence and Data Provenance Report"));
+    const tools = el("div", "prov-tools");
+    const base = `provenance_${r.run_id || "answer"}`;
+    tools.append(
+      button("Download report (Markdown)", () => download(`${base}.md`, reportMarkdown(r, rep), "text/markdown")),
+      button("Download report (JSON)", () => download(`${base}.json`, JSON.stringify(reportObject(r, rep), null, 2), "application/json")));
+    const inner = renderProvenance(rep, prefix);
+    inner.prepend(tools);
+    d.append(inner);
+    card.append(d);
   }
-  section(more, "Steps", el("div", "steps", steps.map(words).join(" → ")));
-  card.append(more);
+
+  const meta = el("div", "meta");
+  const pubs = rep ? rep.sources.map((s) => s.publisher).filter((v, i, a) => v && a.indexOf(v) === i) : [];
+  if (pubs.length) meta.append(el("span", "", `Source: ${pubs.join(", ")}`));
+  if (r.cause) meta.append(el("span", "", `Reason: ${words(r.cause)}`));
+  if (typeof r.llm_calls === "number") meta.append(el("span", "", `Model calls: ${r.llm_calls}`));
+  if (r.run_id) meta.append(el("span", "mono", `Run ${String(r.run_id).slice(0, 8)}`));
+  card.append(meta);
+
+  if (stagesBox) {
+    const s = el("details", "steps");
+    s.append(el("summary", "", `Steps (${stagesBox.children.length})`));
+    stagesBox.querySelectorAll("li").forEach((li) => li.classList.remove("current"));
+    s.append(stagesBox);
+    card.append(s);
+  }
+}
+
+function renderHistory(history) {
+  const box = $("history");
+  box.replaceChildren();
+  if (!arr(history).length) { box.append(el("p", "muted", "No turns yet.")); return; }
+  history.forEach((t) => {
+    const h = el("div", "hist");
+    h.append(el("div", "", String(t.question || "").split("\n")[0]));
+    const bits = [(OUTCOME[t.outcome] || [t.outcome])[0], arr(t.places).join(", "),
+      arr(t.periods).join(", ")].filter(Boolean);
+    h.append(el("div", "m", bits.join(" · ")));
+    box.append(h);
+  });
+}
+
+async function httpMessage(res) {
+  let detail = "";
+  try {
+    const body = await res.json();
+    detail = typeof body.detail === "string" ? body.detail
+      : Array.isArray(body.detail) ? body.detail.map((d) => d.msg).join("; ") : "";
+  } catch { /* not JSON */ }
+  if (res.status === 429) return ["notice", `Limit reached. ${detail || "Too many questions; please wait and try again."}`];
+  if (res.status === 413 || res.status === 422) return ["notice", `The question is too long or not valid (at most 2,000 characters). ${detail}`.trim()];
+  if (res.status === 401 || res.status === 403) return ["notice", detail || "Access to this service is restricted."];
+  return ["error", `The service replied with an error (HTTP ${res.status}). ${detail}`.trim()];
+}
+
+// Optional shared access code (ACCESS_CODE on the server): asked once, kept for the tab.
+function requestHeaders() {
+  const headers = { "Content-Type": "application/json", Accept: "text/event-stream" };
+  const code = sessionStorage.getItem("accessCode");
+  if (code) headers["X-Access-Code"] = code;
+  return headers;
+}
+
+function askAccessCode() {
+  if (sessionStorage.getItem("accessCodeAsked")) return false;
+  sessionStorage.setItem("accessCodeAsked", "1");
+  const code = window.prompt("This demo needs an access code. Please enter it:");
+  if (!code) return false;
+  sessionStorage.setItem("accessCode", code.trim());
+  return true;
 }
 
 async function send(question) {
-  if (busy || !question.trim()) return;
+  question = String(question || "").trim();
+  if (busy || !question) return;
   busy = true; $("send").disabled = true;
   const thread = $("thread");
-  thread.querySelector(".empty")?.remove();
+  $("intro")?.remove();
   thread.append(el("div", "user", question));
   const card = el("div", "reply");
-  const working = el("div", "working");
-  const label = el("span", "", "Starting");
-  working.append(el("span", "dot"), label);
-  card.append(working);
+  card.setAttribute("aria-busy", "true");
+  const stages = el("ul", "stages");
+  const first = el("li", "current", "Sending the question");
+  stages.append(first);
+  card.append(stages);
   thread.append(card);
   card.scrollIntoView({ behavior: "smooth", block: "end" });
   $("q").value = "";
-  const steps = [];
+  let answered = false;
   try {
     const res = await fetch(`${API}/stream`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: requestHeaders(),
       body: JSON.stringify({ question, conversation_id: conversationId }),
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (res.status === 401 && askAccessCode()) {
+      card.remove(); thread.lastElementChild?.remove();
+      busy = false; $("send").disabled = false;
+      return send(question);
+    }
+    if (!res.ok) {
+      const [cls, msg] = await httpMessage(res);
+      card.replaceChildren(el("div", cls, msg));
+      answered = true;
+      return;
+    }
+    first.remove();
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
@@ -322,27 +851,40 @@ async function send(question) {
           if (line.startsWith("event:")) name = line.slice(6).trim();
           else if (line.startsWith("data:")) data += line.slice(5).trim();
         }
-        const payload = data ? JSON.parse(data) : {};
-        if (name === "stage") {
-          steps.push(payload.node);
-          label.textContent = words(payload.node);
+        let payload = {};
+        try { payload = data ? JSON.parse(data) : {}; } catch { payload = {}; }
+        if (name === "stage" && payload && payload.node) {
+          stages.querySelectorAll("li.current").forEach((li) => li.classList.remove("current"));
+          stages.append(el("li", "current", stageName(payload.node)));
         } else if (name === "answer" && payload) {
-          conversationId = payload.conversation_id;
-          $("cid").textContent = conversationId.slice(0, 8);
-          renderReply(card, payload, steps);
+          answered = true;
+          if (payload.conversation_id) {
+            conversationId = payload.conversation_id;
+            $("cid").textContent = conversationId.slice(0, 8);
+          }
+          renderReply(card, payload, stages);
           renderHistory(payload.history);
         } else if (name === "error") {
-          card.replaceChildren(el("div", "outcome failed",
-            `Something went wrong: ${payload.error}.`));
+          answered = true;
+          card.replaceChildren(el("div", "error",
+            `Something went wrong while answering (${payload.error || "error"}). Please try again.`));
         }
       }
     }
+    if (!answered) card.replaceChildren(el("div", "error", "The answer stream ended without a reply. Please try again."));
   } catch (err) {
-    card.replaceChildren(el("div", "outcome failed", `Request failed: ${err.message}`));
+    card.replaceChildren(el("div", "error", `The request failed: ${err.message}. Check the connection and try again.`));
   } finally {
+    card.removeAttribute("aria-busy");
     busy = false; $("send").disabled = false;
-    card.scrollIntoView({ behavior: "smooth", block: "end" });
+    $("q").focus();
   }
+}
+
+function renderExamples() {
+  const box = $("examples");
+  if (!box) return;
+  EXAMPLES.forEach((q) => box.append(button(q, () => send(q), "")));
 }
 
 $("ask").addEventListener("submit", (e) => { e.preventDefault(); send($("q").value); });
@@ -352,15 +894,36 @@ $("q").addEventListener("keydown", (e) => {
 $("new").onclick = () => {
   conversationId = null;
   $("cid").textContent = "new";
-  $("thread").replaceChildren(el("p", "empty", "New conversation."));
+  const intro = el("div", "intro");
+  intro.id = "intro";
+  intro.append(el("p", "", "New conversation. Ask a question or pick an example."));
+  const chips = el("div", "chips");
+  chips.id = "examples";
+  intro.append(chips);
+  $("thread").replaceChildren(intro);
+  renderExamples();
   renderHistory([]);
 };
+
 fetch(`${API}/healthz`).then((r) => r.json()).then((h) => {
-  const routing = h.variant === "jev_routing" ? " · Jev routing" : "";
-  $("mode").textContent = h.llm === "live" ? `live · ${h.agent}${routing}` : `stub · ${h.agent}`;
+  $("mode").textContent = h.llm === "live" ? `live · ${h.agent}` : `demo (stub) · ${h.agent}`;
   if (h.llm === "live") $("mode").classList.add("live");
-}).catch(() => { $("mode").textContent = "API not reachable"; });
-renderTry();
+}).catch(() => { $("mode").textContent = "service not reachable"; });
+
+fetch(`${API}/status`).then((r) => (r.ok ? r.json() : Promise.reject())).then((s) => {
+  const bits = [
+    s.app_version && `App ${s.app_version}`,
+    s.git_commit && `commit ${String(s.git_commit).slice(0, 7)}`,
+    s.agent_mode && `mode ${s.agent_mode}`,
+    s.agent_version && `agent ${s.agent_version}`,
+    s.data_version && (typeof s.data_version === "object"
+      ? `data v${s.data_version.contract_version} · ${s.data_version.tables} tables · ${s.data_version.digest}`
+      : `data ${s.data_version}`),
+  ].filter(Boolean);
+  if (bits.length) $("status").textContent = bits.join(" · ");
+}).catch(() => {});
+
+renderExamples();
 </script>
 </body>
 </html>
