@@ -162,16 +162,13 @@ def resolve_place(
     state_of = {code: row_state for code, _, _, row_state in rows}
     names = {name for _, name, _ in candidates}
 
+    # Imported here: reference_data imports normalise from this module.
     from analyst.tools.reference_data import match_abbreviation
-
-    abbr = match_abbreviation(mention)
-    if abbr is not None and abbr.ambiguous:
-        return PlaceResolution(status="unresolved", options=list(abbr.candidates))
 
     def matching(asked: str) -> tuple[list[tuple[str, str, Any]], str | None]:
         abbr_match = match_abbreviation(asked)
-        if abbr_match is not None and not abbr_match.ambiguous:
-            asked = abbr_match.canonical
+        if abbr_match is not None and abbr_match.canonical is not None:
+            asked = abbr_match.canonical  # "UP" is Uttar Pradesh (rule D6c)
         alias = _alias_in(asked, names, refs)
         target = alias if alias in names else asked
         return (
@@ -204,6 +201,11 @@ def resolve_place(
             r for r in candidates if normalise(r[1]).startswith(normalise(target) + " including ")
         ]
         same = longer if len(longer) == 1 else []
+    abbr = match_abbreviation(mention)
+    if not same and abbr is not None and abbr.ambiguous:
+        # "Pradesh", "NCR": ask among the States of the table that it may mean (rule D6c).
+        held = [state for state in abbr.candidates if state in names] or list(abbr.candidates)
+        return PlaceResolution(status="unresolved", options=held[:6])
     exact = same[0] if same else None
     if exact is not None:
         code, name, vintage = exact

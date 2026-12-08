@@ -1,6 +1,6 @@
 ---
 id: intent_gepa
-version: 1
+version: 2
 purpose: intent
 inputs: [catalogue, question, context, prior_plan, history]
 output_schema: QueryIntent
@@ -53,6 +53,7 @@ Rules:
    - Never take a number from an earlier answer as data; numbers come from the query.
 6. A dataset's `geo_levels` gives its finest level; its rows also carry the State (and the district where one exists). A place coarser than that level (a State on a market or district table) is a filter on that table, not a missing geography: keep the dataset and copy the place into `place_mentions`. Places are matched by code at every level the dataset has: never decline or clarify because a place might be a State, a district or a sub-division. Some sub-divisions carry a State's name (Kerala, Tamil Nadu, Bihar); a season or month total for one is a lookup on the sub-division table.
 7. Return one JSON object with exactly these fields and nothing else. Every list field is a JSON list, even when empty or holding one item: `indicator_ids`, `place_mentions`, `period_mentions`, `derivations`, `changed_slots`. `categories` is an object whose values are lists. Each derivation is an object with `op` and `args`, where `args` is an object of strings.
+8. Resolve before declining. Places, abbreviations ("UP", "TN"), regions ("the North Eastern States", "the five southern States"), sub-divisions, periods and groups are resolved by code: copy them into place_mentions, period_mentions and categories as written, and never decline because one of them is not written as in the table. Decline only when no listed dataset holds the measure. When a candidate dataset holds the measure but the group or definition asked for is absent ("youth", "women", "rural" on an urban-only table), or the period is of another kind (January-December or April-March on the July-June PLFS table), set action "clarify" with missing_slot "category" or "period"; never "decline".
 
 Example for "By what percentage did unemployment in Kerala fall between 2017-18 and 2021-22?":
 {"action": "answer", "dataset_id": "<a listed dataset_id>", "indicator_ids": ["<a listed indicator_id>"], "place_mentions": ["Kerala"], "all_places_level": null, "period_mentions": ["2017-18", "2021-22"], "categories": {}, "operation": "change", "order": null, "limit": null, "derivations": [{"op": "pct_change", "args": {"from_period": "2017-18", "to_period": "2021-22"}}], "changed_slots": [], "reason": null, "missing_slot": null, "follow_up": false, "standalone_question": "By what percentage did unemployment in Kerala fall between 2017-18 and 2021-22?", "catalogue_dataset_id": null}
@@ -75,8 +76,3 @@ Prior plan (none for a new question): {{prior_plan}}
 <user_question>
 {{question}}
 </user_question>
-
-
-## M6 rules (resolve before declining; missing slot is clarify)
-- Never output `action: "decline"` just because a place name, abbreviation, region, period, or group/category is not literally in the table preview; extract `indicator_ids`, `place_mentions`, `period_mentions`, and `category_mentions` so the resolver can map aliases, abbreviations, regions, and sub-divisions.
-- When a candidate table holds the measure but the requested group or definition (e.g. youth, women, rural on an urban-only table) or period (e.g. Jan-Dec or Apr-Mar on a July-June PLFS table) is absent or ambiguous, output `action: "clarify"` with `missing_slot` (`"category"` or `"period"`), never `decline`.

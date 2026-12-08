@@ -92,7 +92,6 @@ def _value_column(state: AnalystState) -> int | None:
     """The numeric measure column: ``value`` when returned, else the only numeric column."""
     if state.result is None:
         raise ValueError("derivations need a plan and a result")
-    op = {"inflation": "inflation_from_index", "growth": "pct_change"}.get(op, op)
     names = [column.name for column in state.result.columns]
     if "value" in names:
         return names.index("value")
@@ -125,7 +124,6 @@ def _matching_rows(token: str, rows: list[int], state: AnalystState) -> list[int
     """Return the result rows whose place or category matches a token."""
     if state.result is None:
         raise ValueError("derivations need a plan and a result")
-    op = {"inflation": "inflation_from_index", "growth": "pct_change"}.get(op, op)
     target = _aliases(state).get(token.casefold(), token.casefold())
     return [
         index
@@ -163,7 +161,6 @@ def _derive_one(
     """
     if state.result is None:
         raise ValueError("derivations need a plan and a result")
-    op = {"inflation": "inflation_from_index", "growth": "pct_change"}.get(op, op)
     result = state.result
     value_index = _value_column(state)
     names = [column.name for column in result.columns]
@@ -470,6 +467,11 @@ def review_intent(
         return intent
     if intent.missing_slot == "category":
         return intent.model_copy(update={"action": "clarify"})
+    if intent.missing_slot == "place" and intent.place_mentions:
+        # Milestone 6, B1: a place the intent step could not find ("Delhi" on the sub-division
+        # table, "UP", "the five southern States") is left to the resolver, which maps it or
+        # asks (rules D6, D6c, D6d, S3). The intent step does not decide coverage of a place.
+        return intent.model_copy(update={"action": "answer", "missing_slot": None, "reason": None})
     if intent.missing_slot == "period" and not _rainfall(table):
         mentions = list(intent.period_mentions)
         phrase = now_phrase(question)
@@ -812,8 +814,8 @@ def make_tool_nodes(deps: ToolNodeDependencies) -> dict[str, NodeFn]:
         changed_intent = {"intent": reviewed} if reviewed != state.intent else {}
         state = state.model_copy(update=changed_intent) if changed_intent else state
         intent = reviewed
-        if table is None:
-            # No listed table fits: coverage reports it as not covered.
+        if table is None or intent.action == "decline":
+            # No listed table fits, or the intent declines: coverage reports it as not covered.
             # A clarify intent without a table ("during demonetisation": no dates) keeps its
             # missing slot, which coverage turns into a clarification before any table check.
             plan = _no_fit_plan(intent)

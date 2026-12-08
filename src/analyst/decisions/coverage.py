@@ -86,8 +86,6 @@ def check_coverage(
     left_out: list[str] = []
     indicators = table.get("indicator_units", {})
     kept_indicators = [i for i in plan.indicators if i.indicator_id in indicators]
-    if not plan.indicators:
-        missing.append(MissingPart(kind="indicator", detail="no matching indicator"))
     for i in plan.indicators:
         if i.indicator_id not in indicators:
             missing.append(MissingPart(kind="indicator", detail=i.indicator_id))
