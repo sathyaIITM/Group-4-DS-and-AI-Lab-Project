@@ -212,3 +212,88 @@ def test_the_v2_intent_prompt_loads_and_states_rule_8() -> None:
     assert (prompt.id, prompt.version) == ("intent_gepa", 2)
     assert "8. Resolve before declining." in prompt.system
     assert "category_mentions" not in prompt.text
+
+
+def test_the_v3_intent_prompt_puts_the_action_order_first() -> None:
+    root = Path(__file__).resolve().parents[1]
+    prompt = load_prompt(root / "configs" / "prompts" / "intent_gepa.v3.md")
+    assert (prompt.id, prompt.version) == ("intent_gepa", 3)
+    rules = prompt.system.split("Rules:", 1)[1]
+    assert rules.lstrip().startswith("1. Choose the action in this order.")
+    for step in ("a. No listed dataset", "b. A dataset holds", "c. A dataset holds", "e. Whether"):
+        assert step in rules
+    assert "If the exact measure is not listed" not in prompt.system
+    assert "category_mentions" not in prompt.text
+
+
+def test_a_decline_whose_reason_is_a_place_goes_to_the_resolver() -> None:
+    # The model kept the table and declined because the State is not a sub-division (rule D6).
+    declined = _declined(
+        place_mentions=["Uttar Pradesh"],
+        reason="Uttar Pradesh is not a meteorological sub-division in the IMD table.",
+    )
+    assert review_intent(declined, PLFS_TABLE, "Rain in Uttar Pradesh in July 2012?").action == (
+        "answer"
+    )
+
+
+def test_a_decline_whose_reason_is_not_a_place_stays_declined() -> None:
+    declined = _declined(place_mentions=["Kerala"], reason="Only the rate is published.")
+    assert review_intent(declined, PLFS_TABLE, "How many unemployed in Kerala?").action == (
+        "decline"
+    )
+
+
+# Guards from the targeted check after R10 (9 Dec): places the intent step left out.
+
+
+def _q(
+    places: list[str], action: str = "answer", slot: str | None = None, reason: str | None = None
+) -> QueryIntent:
+    return _intent(places).model_copy(
+        update={"action": action, "missing_slot": slot, "reason": reason}
+    )
+
+
+def test_the_state_named_next_to_a_district_qualifies_it() -> None:
+    reviewed = review_intent(
+        _q(["Aurangabad"]), PLFS_TABLE, "Normal annual rainfall of Aurangabad district in Bihar"
+    )
+    assert reviewed.place_mentions == ["Aurangabad, Bihar"]
+
+
+def test_states_asked_about_are_not_used_as_qualifiers() -> None:
+    reviewed = review_intent(
+        _q(["Kerala", "Tamil Nadu"]), PLFS_TABLE, "Unemployment in Kerala and Tamil Nadu"
+    )
+    assert reviewed.place_mentions == ["Kerala", "Tamil Nadu"]
+    two = review_intent(_q(["Bijapur"]), PLFS_TABLE, "Bijapur, in Karnataka or Chhattisgarh?")
+    assert two.place_mentions == ["Bijapur"]  # two States: the resolver asks (rule S2)
+
+
+def test_a_fixed_region_left_out_by_the_intent_step_is_added() -> None:
+    reviewed = review_intent(
+        _q([], action="clarify", slot="place", reason="No State given."),
+        PLFS_TABLE,
+        "Per capita GSDP of the Hindi-speaking States in 2022-23",
+    )
+    assert reviewed.action == "answer"
+    assert reviewed.place_mentions == ["Hindi-speaking States (Region A)"]
+
+
+def test_a_region_without_a_fixed_list_is_not_added() -> None:
+    reviewed = review_intent(_q([]), PLFS_TABLE, "Unemployment in the southern states")
+    assert reviewed.place_mentions == []
+
+
+def test_a_place_clarification_whose_reason_is_the_place_goes_to_the_resolver() -> None:
+    asked = _q(
+        ["Chandigarh"],
+        action="clarify",
+        slot="place",
+        reason="Chandigarh is not a meteorological sub-division.",
+    )
+    reviewed = review_intent(asked, PLFS_TABLE, "Chandigarh rainfall, August 2013")
+    assert reviewed.action == "answer" and reviewed.missing_slot is None
+    other = _q(["Kerala"], action="clarify", slot="place", reason="Which district?")
+    assert review_intent(other, PLFS_TABLE, "Kerala district rainfall").action == "clarify"

@@ -183,7 +183,12 @@ def parse_numbers(text: str) -> list[ParsedNumber]:
         raw = match.group("number")
         # A bare year ("in 2015", "March 2020") is a period, not a measurement.
         is_period = re.fullmatch(r"(?:19|20)\d{2}", raw) is not None and not match.group("unit")
-        is_reference = re.search(r"\bper\s*$", text[: match.start()], re.IGNORECASE) is not None
+        # "per 1,000", and the weight that names a bale unit ("bales of 170 kg", "bales (170 kg)"):
+        # part of the unit's name, not a measurement (R10, 9 Dec).
+        is_reference = (
+            re.search(r"\bper\s*$|\bbales?\s*(?:of|\()\s*$", text[: match.start()], re.IGNORECASE)
+            is not None
+        )
         unit = match.group("unit")
         unit_hint = _unit(unit) if unit else None
         mass = match.group("mass")
