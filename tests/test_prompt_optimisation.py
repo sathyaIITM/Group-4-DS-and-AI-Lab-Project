@@ -162,3 +162,12 @@ def test_run_intent_offline_with_a_scripted_reply() -> None:
     assert record["plan_places"] == [{"name": "Kerala", "level": "state"}]
     assert record["plan_periods"][0]["start"] == "2019-07-01"
     assert po.score_plan(_item(), record)[0] == 1.0
+
+
+def test_later_versions_use_the_milestone_6_intent_prompt() -> None:
+    """v5 and v6 use the GEPA intent prompt with rule 8 (resolve before declining); without a
+    pin they would fall back to the plain intent prompt."""
+    from analyst.inference.prompts import prompt_pins
+
+    for version in ("v5", "v6"):
+        assert prompt_pins(version).get("intent") == "intent_gepa.v2"
