@@ -56,3 +56,16 @@ def test_a_follow_up_is_screened_like_a_first_question() -> None:
         conversation_id="c-1",
     )
     assert screen_request(state)["screen"].reason == "unsafe_instruction"
+
+
+def test_the_off_topic_reply_suggests_a_question_the_agent_answers() -> None:
+    """The example in the reply is inside the PLFS table's coverage (survey years to 2021-22,
+    rule E6), and passes screening; 2022-23 was declined (9 December)."""
+    import re
+
+    from analyst.agents.templates import SCREEN_REASONS
+
+    example = re.search(r"'([^']+)'", SCREEN_REASONS["off_topic"])
+    assert example is not None
+    assert example.group(1) == "Unemployment rate in Kerala in 2021-22"
+    assert check_guardrails(example.group(1)) is None

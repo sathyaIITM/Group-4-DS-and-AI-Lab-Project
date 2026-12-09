@@ -25,7 +25,7 @@ SCREEN_REASONS = {
     "abusive": "The request contains abusive language. Please rephrase the question.",
     "off_topic": (
         "This assistant answers questions about the Indian public statistics in its catalogue"
-        " only. Try a question such as 'Unemployment rate in Kerala in 2022-23'."
+        " only. Try a question such as 'Unemployment rate in Kerala in 2021-22'."
     ),
 }
 
