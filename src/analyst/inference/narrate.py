@@ -48,7 +48,11 @@ def describe_period(window: Mapping[str, Any]) -> str | None:
     words = YEAR_KINDS.get(first, "year")
     if kind == "agri_year":
         words = "agricultural year"
-    return f"{words}, {names[first - 1]} {start[:4]} to {names[last - 1]} {end[:4]}"
+    span = f"{names[first - 1]} {start[:4]} to {names[last - 1]} {end[:4]}"
+    label = str(window.get("label") or "")
+    # The published label comes first ("fiscal year 2022-23"): an answer that gave only the
+    # months did not state the period as published (R10b, 9 Dec: 9 answers scored wrong on it).
+    return f"{words} {label} ({span})" if label else f"{words}, {span}"
 
 
 def _with_period_words(bundle: dict[str, Any]) -> dict[str, Any]:
