@@ -259,6 +259,18 @@ and pull request and builds the API image; `.github/workflows/deploy.yml` is sta
 connects to the VM over SSH and runs `deployment/deploy.sh <ref>`, which checks out the commit,
 rebuilds the stack and checks `/api/status`.
 
+**Concurrency.** The API and the agent are asynchronous. The graph runs with LangGraph's
+`ainvoke`/`astream`; the hosted-LLM calls (`LlmClient.astructured`, `httpx.AsyncClient`), the
+Jev and Kev calls (`SystemOneClient.aask_choice`) and the router's two decisions (run together
+with `asyncio.gather`) are awaited, so a question waiting on a model holds no thread. Nodes
+without network calls (DuckDB, checks, embeddings, SQLite logs) run in worker threads
+(`graph.off_loop`), so none blocks the event loop. `/stream` sends each node's event as it
+finishes, and a disconnected browser cancels the run with its model call in flight. Scripts and
+the evaluation runners call the same code through synchronous wrappers (`invoke_graph`,
+`LlmClient.structured`), which run it in their own event loop; the stub graph gives final states
+identical to the synchronous version on 172 development, demonstration and guardrail questions
+(v0 and v5). Timeouts, retries, the run deadline and the call budget are unchanged.
+
 **How to interact.** Browser: https://35.200.220.121.sslip.io. API:
 `docs/api_doc.md`, for example
 

@@ -4,11 +4,12 @@ Two entry points:
 
 - `json_call(purpose, system, user)`: one JSON call with raw prompts (Milestone 3 proof of
   concept and v0 evaluation; unchanged).
-- `structured(purpose, prompt_id, variables, schema, *, counters)`: the agent's call (design
-  document Section 7). It renders a registered prompt, counts the call against the run's budget
-  before sending it, validates the reply against a Pydantic schema, retries once on a parse,
-  validation or transient error, and returns the parsed model with an `LlmCallRecord` whose
-  fields are the `llm_calls` columns of the run log (Section 9).
+- `astructured(purpose, prompt_id, variables, schema, *, counters)`: the agent's call (design
+  document Section 7), asynchronous; `structured(...)` runs the same coroutine for synchronous
+  callers (scripts, evaluation runners). It renders a registered prompt, counts the call
+  against the run's budget before sending it, validates the reply against a Pydantic schema,
+  retries once on a parse, validation or transient error, and returns the parsed model with an
+  `LlmCallRecord` whose fields are the `llm_calls` columns of the run log (Section 9).
 
 Providers (`configs/model.yaml`, `hosted_llm.provider`):
 
@@ -18,6 +19,7 @@ Providers (`configs/model.yaml`, `hosted_llm.provider`):
   (no key files; T4 document Section 12). Model ids take the `google/` prefix there.
 """
 
+import asyncio
 import json
 import os
 import re
@@ -26,7 +28,7 @@ import subprocess
 import threading
 import time
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, TypeVar
@@ -36,6 +38,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from analyst.inference.prompts import Prompt, PromptRegistry
+from analyst.utils.aio import resolve, run_sync
 
 GEMINI_OPENAI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai"
 MODEL_CONFIG = Path(__file__).resolve().parents[3] / "configs" / "model.yaml"
@@ -139,9 +142,10 @@ class ChatReply:
     cached_tokens: int | None = None  # input tokens served from the provider's implicit cache
 
 
-Transport = Callable[[ChatRequest], ChatReply]
-"""Request -> reply; raises `LlmError` on a non-transient failure and `TransientError` on one
-worth retrying."""
+Transport = Callable[[ChatRequest], ChatReply | Awaitable[ChatReply]]
+"""Request -> reply (or an awaitable of it); raises `LlmError` on a non-transient failure and
+`TransientError` on one worth retrying. The agent's transport is asynchronous
+(`async_http_transport`); synchronous transports (`http_transport`, test doubles) still work."""
 
 
 def request_body(request: ChatRequest) -> dict[str, Any]:
@@ -366,6 +370,46 @@ def http_transport(base_url: str, token: Callable[[], str], timeout_s: float = 6
     return send
 
 
+def async_http_transport(
+    base_url: str, token: Callable[[], str], timeout_s: float = 60.0
+) -> Callable[[ChatRequest], Awaitable[ChatReply]]:
+    """The asynchronous form of `http_transport`: the same request, status handling, token
+    refresh and errors, sent with `httpx.AsyncClient`. The token comes from a worker thread
+    (`gcloud` or the metadata server are blocking), so the event loop never waits on it. One
+    client per request, as `httpx.post` does in the synchronous transport, so a transport can be
+    used from any event loop (each evaluation worker thread runs its own)."""
+
+    async def send(request: ChatRequest) -> ChatReply:
+        """Send a request, refreshing the token once on an authentication error."""
+        body = request_body(request)
+        started = time.perf_counter()
+        async with httpx.AsyncClient(timeout=timeout_s) as client:
+            for refreshed in (False, True):
+                bearer = await asyncio.to_thread(token)
+                try:
+                    response = await client.post(
+                        f"{base_url.rstrip('/')}/chat/completions",
+                        headers={"Authorization": f"Bearer {bearer}", "User-Agent": USER_AGENT},
+                        json=body,
+                    )
+                except httpx.HTTPError as error:
+                    raise TransientError(type(error).__name__) from error
+                if response.status_code in {401, 403} and not refreshed:
+                    clear_token()  # an expired or revoked token: fetch a new one and retry once
+                    continue
+                break
+        if response.status_code == 429:
+            raise RateLimitedError("HTTP 429")
+        if response.status_code in TRANSIENT_STATUS:
+            raise TransientError(f"HTTP {response.status_code}")
+        if response.status_code != 200:
+            raise LlmError(f"HTTP {response.status_code}: {response.text[:300]}")
+        latency = int((time.perf_counter() - started) * 1000)
+        return parse_reply(response.json(), request.model, latency)
+
+    return send
+
+
 @dataclass
 class LlmClient:
     """Client for structured model calls with retries, budgets and call records."""
@@ -436,14 +480,14 @@ class LlmClient:
                 raise LlmError(msg)
             model_id = model if model.startswith("google/") else f"google/{model}"
             base = vertex_base_url(project, location)
-            transport = http_transport(base, gcloud_token, timeout_s)
+            transport = async_http_transport(base, gcloud_token, timeout_s)
             return cls("", model_id, base, transport=transport, **common)
         key = os.environ.get("LLM_API_KEY")
         if not key:
             raise LlmError("set LLM_API_KEY for the ai_studio provider")
         base = config.get("ai_studio_base_url") or GEMINI_OPENAI_BASE
         return cls(
-            key, model, base, transport=http_transport(base, lambda: key, timeout_s), **common
+            key, model, base, transport=async_http_transport(base, lambda: key, timeout_s), **common
         )
 
     # ------------------------------------------------------------------ v0 / proof of concept
@@ -497,7 +541,7 @@ class LlmClient:
         """Return the transport, creating the HTTP transport on first use."""
         if self.transport is None:
             key = self.api_key
-            self.transport = http_transport(self.base_url, lambda: key, self.timeout_s)
+            self.transport = async_http_transport(self.base_url, lambda: key, self.timeout_s)
         return self.transport
 
     def thinking_level(self, purpose: str, regenerate: bool = False) -> str | None:
@@ -549,6 +593,35 @@ class LlmClient:
         max_attempts: int = 2,
         regenerate: bool = False,
     ) -> tuple[SchemaT, LlmCallRecord]:
+        """Synchronous form of `astructured` (scripts, evaluation runners, prompt optimisation):
+        runs the same coroutine in its own event loop."""
+        return run_sync(
+            self.astructured(
+                purpose,
+                prompt_id,
+                variables,
+                schema,
+                counters=counters,
+                validate=validate,
+                node=node,
+                max_attempts=max_attempts,
+                regenerate=regenerate,
+            )
+        )
+
+    async def astructured(
+        self,
+        purpose: str,
+        prompt_id: str,
+        variables: dict[str, Any],
+        schema: type[SchemaT],
+        *,
+        counters: CallCounter,
+        validate: Callable[[SchemaT], None] | None = None,
+        node: str | None = None,
+        max_attempts: int = 2,
+        regenerate: bool = False,
+    ) -> tuple[SchemaT, LlmCallRecord]:
         """Render, call, parse and validate; one retry. `validate` raises `ValueError` for a
         reply that parses but breaks a rule (for example an id that was not retrieved); that
         counts as a parse failure and is retried with the same prompt.
@@ -568,7 +641,7 @@ class LlmClient:
             if counters.llm_calls >= self.max_llm_calls:
                 raise BudgetExhaustedError(f"{purpose}: LLM-call budget spent", attempts)
             counters.llm_calls += 1
-            record, fatal = self._attempt(
+            record, fatal = await self._attempt(
                 prompt, rendered.system, rendered.user, purpose, variables, node, effort, schema
             )
             record.retry_of = attempt - 1 if attempt else None
@@ -590,10 +663,10 @@ class LlmClient:
             if attempt + 1 < max_attempts:
                 limited = "HTTP 429" in (record.parse_error or "")
                 pause = RATE_LIMIT_PAUSE_S if limited and self.backoff_s > 0 else self.backoff_s
-                time.sleep(pause * (2**attempt))
+                await asyncio.sleep(pause * (2**attempt))
         raise LlmError(f"{purpose}: no valid reply after {max_attempts} attempts", attempts)
 
-    def _attempt(
+    async def _attempt(
         self,
         prompt: Prompt,
         system: str,
@@ -619,17 +692,19 @@ class LlmClient:
             "thinking_level": effort,
         }
         try:
-            reply = self._transport()(
-                ChatRequest(
-                    system,
-                    user,
-                    self.model,
-                    self.temperature,
-                    self.output_cap(purpose, effort),
-                    effort,
-                    inline_schema(schema.model_json_schema())
-                    if self.schema_output and schema is not None
-                    else None,
+            reply: ChatReply = await resolve(
+                self._transport()(
+                    ChatRequest(
+                        system,
+                        user,
+                        self.model,
+                        self.temperature,
+                        self.output_cap(purpose, effort),
+                        effort,
+                        inline_schema(schema.model_json_schema())
+                        if self.schema_output and schema is not None
+                        else None,
+                    )
                 )
             )
         except LlmError as error:  # recorded; retried only when transient

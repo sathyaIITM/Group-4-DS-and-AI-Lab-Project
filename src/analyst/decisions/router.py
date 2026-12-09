@@ -13,10 +13,10 @@ Kev's probabilities are temperature-scaled with the temperature in `configs/mode
 inside the escalation band; a band of nulls disables it.
 """
 
+import asyncio
 import logging
 import time
 from collections.abc import Sequence
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -34,6 +34,7 @@ from analyst.decisions.kev_questions import (
 )
 from analyst.decisions.system_one import ChoiceQuestion, TimedChoice
 from analyst.inference.llm import CallCounter, LlmCallRecord, LlmClient
+from analyst.utils.aio import resolve, run_sync
 
 ROOT = Path(__file__).resolve().parents[3]
 INFERENCE_CONFIG = ROOT / "configs" / "inference.yaml"
@@ -229,7 +230,7 @@ def scale(probabilities: dict[str, float], temperature: float | None) -> dict[st
     return {x: float(v) for x, v in zip(labels, p, strict=True)}
 
 
-def _ask_choice(
+async def _ask_choice(
     backend: Backend,
     client: ChoiceBackend,
     decision: Literal["tool", "domain"],
@@ -239,7 +240,13 @@ def _ask_choice(
 ) -> DecisionRecord:
     """Ask one decision of a choice backend and return the decision record."""
     started = time.perf_counter()
-    answer = client.ask_choice(state.model_dump(), {decision: _question(decision)})
+    questions: dict[str, ChoiceQuestion] = {decision: _question(decision)}
+    asynchronous = getattr(client, "aask_choice", None)
+    answer = await (
+        asynchronous(state.model_dump(), questions)
+        if asynchronous is not None
+        else resolve(client.ask_choice(state.model_dump(), questions))
+    )
     raw = answer.answers[decision].probabilities
     temperature = config.temperature_for(decision) if backend == "kev" else None
     probabilities = scale(raw, temperature)
@@ -261,7 +268,7 @@ def _ask_choice(
     )
 
 
-def _ask_llm(
+async def _ask_llm(
     llm: LlmClient, state: KevState, counters: CallCounter
 ) -> tuple[dict[str, DecisionRecord], LlmCallRecord]:
     """One call answers both decisions; labels outside the options are rejected and retried."""
@@ -276,7 +283,7 @@ def _ask_llm(
         f"{d}_options": "\n".join(f"- {k}: {v}" for k, v in QUESTIONS[d][1].items())
         for d in DECISIONS
     }
-    reply, record = llm.structured(
+    reply, record = await llm.astructured(
         "route",
         "route",
         {
@@ -315,7 +322,7 @@ def _ask_llm(
     return records, record
 
 
-def _decide(
+async def _decide(
     decision: Literal["tool", "domain"],
     state: KevState,
     config: RouterConfig,
@@ -333,7 +340,9 @@ def _decide(
         if client is None:
             continue
         try:
-            return _ask_choice(backend, client, decision, state, config, fallback=position > 0)
+            return await _ask_choice(
+                backend, client, decision, state, config, fallback=position > 0
+            )
         except Exception as error:  # a failed backend hands over (or keeps Kev's answer)
             LOG.warning("%s backend failed on %s: %s", backend, decision, error)
             continue
@@ -351,6 +360,18 @@ def route(
     backends: Backends,
     counters: CallCounter,
 ) -> RouteResult:
+    """Synchronous form of `aroute` (scripts and evaluation runners)."""
+    return run_sync(aroute(question, context, candidate_lines, config, backends, counters))
+
+
+async def aroute(
+    question: str,
+    context: RouterContext,
+    candidate_lines: Sequence[str],
+    config: RouterConfig,
+    backends: Backends,
+    counters: CallCounter,
+) -> RouteResult:
     """`route_tool_and_domain`. Raises `BackendUnavailableError` or `LlmError` when no backend
     can answer; the graph then ends with `failed / backend_error`."""
     state = build_state(question, context, candidate_lines)
@@ -360,18 +381,17 @@ def route(
     if llm_first:
         if backends.llm is None:
             raise BackendUnavailableError("the LLM backend is not configured")
-        llm_answer, call = _ask_llm(backends.llm, state, counters)
+        llm_answer, call = await _ask_llm(backends.llm, state, counters)
         calls.append(call)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        futures = {
-            decision: pool.submit(_decide, decision, state, config, backends, llm_answer)
-            for decision in DECISIONS
-        }
-        records = {decision: f.result() for decision, f in futures.items()}
+    # The tool and domain decisions are independent: asked concurrently.
+    answers = await asyncio.gather(
+        *(_decide(decision, state, config, backends, llm_answer) for decision in DECISIONS)
+    )
+    records = dict(zip(DECISIONS, answers, strict=True))
     if any(r is None for r in records.values()):  # a chain fell through to the LLM
         if backends.llm is None:
             raise BackendUnavailableError("fallback to the LLM, which is not configured")
-        llm_answer, call = _ask_llm(backends.llm, state, counters)
+        llm_answer, call = await _ask_llm(backends.llm, state, counters)
         calls.append(call)
         for decision in DECISIONS:
             if records[decision] is None:
@@ -399,6 +419,16 @@ def escalate(
     config: RouterConfig,
     jev: ChoiceBackend | None,
 ) -> RoutingDecision:
+    """Synchronous form of `aescalate` (scripts and evaluation runners)."""
+    return run_sync(aescalate(routing, state, config, jev))
+
+
+async def aescalate(
+    routing: RoutingDecision,
+    state: KevState,
+    config: RouterConfig,
+    jev: ChoiceBackend | None,
+) -> RoutingDecision:
     """`escalate_to_jev`. Each Kev decision whose calibrated maximum probability lies inside
     its band is asked again on Jev; Jev's answer replaces it with `escalated=True`. If Jev
     fails, Kev's answer stands."""
@@ -413,7 +443,7 @@ def escalate(
         ):
             continue
         try:
-            answer = _ask_choice("jev", jev, decision, state, config, fallback=False)
+            answer = await _ask_choice("jev", jev, decision, state, config, fallback=False)
         except Exception as error:  # a failed backend hands over (or keeps Kev's answer)
             LOG.warning("escalation to jev failed on %s: %s", decision, error)
             continue

@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 
 from analyst.contracts.narration import Claim, Narration
 from analyst.inference.llm import CallCounter, LlmCallRecord, LlmClient
+from analyst.utils.aio import run_sync
 
 
 class NarrationReply(BaseModel):
@@ -87,7 +88,7 @@ def check_references(reply: NarrationReply, evidence: Mapping[str, Any]) -> None
                 raise ValueError(f"number {number.text!r}: no derived value {number.derived_id}")
 
 
-def narrate(
+async def anarrate(
     evidence: BaseModel | Mapping[str, Any],
     hints: list[str] | None,
     llm: LlmClient,
@@ -99,7 +100,7 @@ def narrate(
     standalone question ("And Maharashtra?" -> "Unemployment rate in Maharashtra, 2021-22")."""
     bundle = _with_period_words(_evidence_dict(evidence))
     asked = question or bundle.get("question", "")
-    reply, record = llm.structured(
+    reply, record = await llm.astructured(
         "narrate",
         "narrate",
         {"question": asked, "evidence": bundle, "hints": hints or None},
@@ -109,3 +110,15 @@ def narrate(
         node="narrate_from_result_only",
     )
     return Narration(attempt=attempt, text=reply.text, claims=reply.claims), record
+
+
+def narrate(
+    evidence: BaseModel | Mapping[str, Any],
+    hints: list[str] | None,
+    llm: LlmClient,
+    counters: CallCounter,
+    attempt: int = 1,
+    question: str | None = None,
+) -> tuple[Narration, LlmCallRecord]:
+    """Synchronous form of `anarrate` (scripts and evaluation runners)."""
+    return run_sync(anarrate(evidence, hints, llm, counters, attempt, question))

@@ -32,7 +32,7 @@ import subprocess
 import threading
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -55,7 +55,7 @@ CATALOGUE_JSON = Path("data/processed/catalogue.json")
 STARTED = time.time()
 limiter = Limiter.from_env()
 
-NodeFn = Callable[[Any], dict[str, Any]]
+NodeFn = Callable[[Any], dict[str, Any] | Awaitable[dict[str, Any]]]
 
 app = FastAPI(title="India analyst agent", version=__version__)
 api = APIRouter()
@@ -177,11 +177,19 @@ def reply_payload(state: Any) -> dict[str, Any]:
     return payload
 
 
-def _run(request: AskRequest) -> dict[str, Any]:
-    """Run the agent graph to completion for one request and return the reply payload."""
-    from analyst.agents.graph import invoke_graph
+async def _run(request: AskRequest) -> dict[str, Any]:
+    """Run the agent graph to completion for one request and return the reply payload.
 
-    return reply_payload(invoke_graph(_initial_state(request), overrides=agent_nodes()))
+    The graph runs on the event loop (`ainvoke`): its model calls are awaited and its
+    synchronous nodes run in worker threads (`graph.off_loop`). Building the live nodes (once),
+    the initial state (configuration files) and the reply (SQLite memory) are blocking, so they
+    run in worker threads as well."""
+    from analyst.agents.graph import ainvoke_graph
+
+    state = await asyncio.to_thread(_initial_state, request)
+    nodes = await asyncio.to_thread(agent_nodes)
+    final = await ainvoke_graph(state, overrides=nodes)
+    return await asyncio.to_thread(reply_payload, final)
 
 
 @api.get("/healthz")
@@ -196,7 +204,7 @@ async def healthz() -> dict[str, str]:
     }
 
 
-def enforce_limits(request: Request) -> None:
+async def enforce_limits(request: Request) -> None:
     """Apply the access code, the per-client rate limit and the daily cap to one question."""
     limiter.check(client_address(request), request.headers.get("x-access-code"))
 
@@ -245,14 +253,17 @@ def backends() -> dict[str, bool]:
 @api.get("/status")
 async def status() -> dict[str, Any]:
     """What is deployed and how much of today's question cap is used."""
+    commit, data = await asyncio.gather(
+        asyncio.to_thread(git_commit), asyncio.to_thread(data_version)
+    )
     return {
         "status": "ok",
         "app_version": __version__,
-        "git_commit": git_commit(),
+        "git_commit": commit,
         "agent_mode": AGENT_LLM,
         "agent_version": AGENT_VERSION,
         "agent_variant": AGENT_VARIANT or "",
-        "data_version": data_version(),
+        "data_version": data,
         **backends(),
         "uptime_s": int(time.time() - STARTED),
         "requests_today": limiter.requests_today(),
@@ -265,52 +276,46 @@ async def status() -> dict[str, Any]:
 @api.post("/ask", dependencies=[Depends(enforce_limits)])
 async def ask(request: AskRequest) -> dict[str, Any]:
     """Run one turn and return the reply with its evidence."""
-    return await asyncio.to_thread(_run, request)
+    return await _run(request)
 
 
 async def _events(request: AskRequest) -> AsyncIterator[dict[str, str]]:
-    """Stream graph updates for one request as server-sent events."""
+    """Stream graph updates for one request as server-sent events (`astream`): one `stage`
+    event per node as it finishes, then `answer` (or `error`), then `done`. When the browser
+    disconnects, the stream is cancelled and so is the run, including a model call in flight."""
     from analyst.agents.graph import RECURSION_LIMIT, build_graph
     from analyst.agents.state import AnalystState
 
-    loop = asyncio.get_running_loop()
-    queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
-    state = _initial_state(request)
+    def event(name: str, data: Any) -> dict[str, str]:
+        """One server-sent event with a JSON body."""
+        return {"event": name, "data": json.dumps(data, default=str)}
 
-    def work() -> None:
-        """Run the graph in a worker thread and pass each update to the event queue."""
+    try:
+        state = await asyncio.to_thread(_initial_state, request)
+        graph = build_graph(await asyncio.to_thread(agent_nodes))
         final: dict[str, Any] | None = None
-        try:
-            graph = build_graph(agent_nodes())
-            chunks: Any = graph.stream(
-                state.model_dump(),
-                config={"recursion_limit": RECURSION_LIMIT},
-                stream_mode=["updates", "values"],
-            )
-            for mode, chunk in chunks:
-                if mode == "values":
-                    final = dict(chunk)
-                    continue
-                for node, update in dict(chunk or {}).items():
-                    events = (update or {}).get("events") or []
-                    payload = events[-1].payload if events else {}
-                    loop.call_soon_threadsafe(
-                        queue.put_nowait, ("stage", {"node": node, "detail": payload})
-                    )
-            reply = reply_payload(AnalystState.model_validate(final)) if final else None
-            loop.call_soon_threadsafe(queue.put_nowait, ("answer", reply))
-        except Exception as error:  # the browser gets the failure, not a hung stream
-            detail = {"error": type(error).__name__, "detail": str(error)[:300]}
-            loop.call_soon_threadsafe(queue.put_nowait, ("error", detail))
-        finally:
-            loop.call_soon_threadsafe(queue.put_nowait, ("done", {}))
-
-    threading.Thread(target=work, daemon=True).start()
-    while True:
-        name, data = await queue.get()
-        yield {"event": name, "data": json.dumps(data, default=str)}
-        if name == "done":
-            break
+        chunks: Any = graph.astream(
+            state.model_dump(),
+            config={"recursion_limit": RECURSION_LIMIT},
+            stream_mode=["updates", "values"],
+        )
+        async for mode, chunk in chunks:
+            if mode == "values":
+                final = dict(chunk)
+                continue
+            for node, update in dict(chunk or {}).items():
+                events = (update or {}).get("events") or []
+                payload = events[-1].payload if events else {}
+                yield event("stage", {"node": node, "detail": payload})
+        reply = (
+            await asyncio.to_thread(reply_payload, AnalystState.model_validate(final))
+            if final
+            else None
+        )
+        yield event("answer", reply)
+    except Exception as error:  # the browser gets the failure, not a hung stream
+        yield event("error", {"error": type(error).__name__, "detail": str(error)[:300]})
+    yield event("done", {})
 
 
 @api.post("/stream", dependencies=[Depends(enforce_limits)])
@@ -326,10 +331,8 @@ async def conversation(conversation_id: str) -> dict[str, Any]:
 
     if len(conversation_id) > 64:
         raise HTTPException(status_code=400, detail="conversation id too long")
-    return {
-        "conversation_id": conversation_id,
-        "history": ConversationMemory().get(conversation_id).get("history", []),
-    }
+    saved = await asyncio.to_thread(ConversationMemory().get, conversation_id)
+    return {"conversation_id": conversation_id, "history": saved.get("history", [])}
 
 
 app.include_router(api)

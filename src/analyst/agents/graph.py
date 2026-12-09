@@ -6,8 +6,10 @@ failure is derived inside the terminal node (`nodes.failure_cause`, `nodes.abste
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
+import asyncio
+import inspect
+from collections.abc import Awaitable, Callable
+from typing import Any, cast
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -16,6 +18,7 @@ from analyst.agents import control_nodes
 from analyst.agents.limits import budget_exhausted, deadline_exceeded
 from analyst.agents.state import AnalystState
 from analyst.agents.stubs import make_stub
+from analyst.utils.aio import run_sync
 
 RECURSION_LIMIT = 100
 
@@ -80,7 +83,7 @@ TERMINAL = {
 }
 
 Router = Callable[[AnalystState], str]
-NodeFn = Callable[[AnalystState], dict[str, Any]]
+NodeFn = Callable[[AnalystState], dict[str, Any] | Awaitable[dict[str, Any]]]
 
 
 def guarded(router: Router) -> Router:
@@ -324,14 +327,35 @@ PLAIN: list[tuple[str, str]] = [
 ]
 
 
+def off_loop(node: NodeFn) -> NodeFn:
+    """The node as a coroutine. Asynchronous nodes (the hosted-LLM, Jev and Kev calls) are
+    returned as they are; a synchronous node (SQL on DuckDB, checks, embeddings, SQLite logs)
+    runs in a worker thread, because LangGraph would otherwise run it on the event loop and
+    block every other request for its duration."""
+    if inspect.iscoroutinefunction(node):
+        return node
+
+    async def run(state: AnalystState) -> dict[str, Any]:
+        """Run the synchronous node in a worker thread."""
+        sync = cast(Callable[[AnalystState], dict[str, Any]], node)
+        result: dict[str, Any] = await asyncio.to_thread(sync, state)
+        return result
+
+    run.__name__ = getattr(node, "__name__", "node")
+    run.__doc__ = node.__doc__
+    return run
+
+
 def build_graph(
     overrides: dict[str, NodeFn] | None = None,
 ) -> CompiledStateGraph[AnalystState, None, AnalystState, AnalystState]:
-    """Compile the graph. `overrides` replaces stubs with real nodes by name."""
+    """Compile the graph. `overrides` replaces stubs with real nodes by name. Every node is a
+    coroutine (`off_loop`); run the graph with `ainvoke`/`astream`, or `invoke_graph` from
+    synchronous code."""
     builder = StateGraph(AnalystState)
     implementations = {**CONTROL_NODES, **(overrides or {})}
     for name in NODE_NAMES:
-        node: NodeFn = implementations.get(name) or make_stub(name)
+        node: NodeFn = off_loop(implementations.get(name) or make_stub(name))
         builder.add_node(name, node)  # type: ignore[call-overload]  # langgraph overloads
     builder.add_edge(START, "receive_request")
     for source, router in CONDITIONAL:
@@ -345,9 +369,18 @@ def build_graph(
     return builder.compile()
 
 
-def invoke_graph(state: AnalystState, overrides: dict[str, NodeFn] | None = None) -> AnalystState:
-    """Run one request through the graph and return the final state."""
-    final = build_graph(overrides).invoke(  # type: ignore[call-overload]
+async def ainvoke_graph(
+    state: AnalystState, overrides: dict[str, NodeFn] | None = None
+) -> AnalystState:
+    """Run one request through the graph and return the final state (the API)."""
+    final = await build_graph(overrides).ainvoke(  # type: ignore[call-overload]
         state.model_dump(), config={"recursion_limit": RECURSION_LIMIT}
     )
     return AnalystState.model_validate(final)
+
+
+def invoke_graph(state: AnalystState, overrides: dict[str, NodeFn] | None = None) -> AnalystState:
+    """Run one request through the graph and return the final state. The synchronous entry point
+    of scripts and evaluation runners: the same graph run as `ainvoke_graph`, in its own event
+    loop (each evaluation worker thread runs its own)."""
+    return run_sync(ainvoke_graph(state, overrides))
