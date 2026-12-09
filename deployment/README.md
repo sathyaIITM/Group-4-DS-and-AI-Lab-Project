@@ -319,8 +319,21 @@ demonstration video linked from the root `README.md`.
 | Browser warns about the certificate on `sslip.io` | Ports 80/443 closed or `SITE_ADDRESS` wrong; check step 4 and `docker compose logs caddy` |
 | `/api/status` shows `llm_configured: false` | `AGENT_LLM` is not `live` or `GOOGLE_CLOUD_PROJECT` is empty in `.env` |
 | Site answers 502 for about a minute after a restart or deploy | Expected: the API loads the retrieval model and index before it accepts requests (`docker compose logs api` shows "retrieval warm-up done") |
-| `/api/status` shows `retrieval: lexical (...)` | The embedding model could not be loaded (first download from Hugging Face failed); `docker compose restart api` retries; the model is kept in the `hf_cache` volume once downloaded |
+| `/api/status` shows `retrieval: lexical (...)` | The embedding model could not be loaded. It is part of the API image (downloaded at build time, at the revision pinned in `retrieval/hybrid.py`, offline at run time), so this points to a damaged image or missing tables: rebuild with `deployment/deploy.sh <commit>` and check `data/processed/` |
 | Answers fail with "An internal service did not respond correctly" | The service account lacks `roles/aiplatform.user`, or the VM was created without `--scopes=cloud-platform` |
 | `429` replies | Rate limit or daily cap reached (see `/api/status`); raise it in `.env` if intended |
 | Image build stops with "Killed" | Out of memory; `vm_setup.sh` adds 2 GB swap, check `swapon --show` |
 | `deploy.sh` says the API did not report the commit | `docker compose logs api`; most often `.env` or `data/processed` is missing |
+
+## 10. Known limitations
+
+| Limitation | Effect | How it is handled |
+| --- | --- | --- |
+| One VM, no redundancy | A VM or zone outage takes the site down | Fallback: the local Docker Compose stack (Section 8); deployments are reproducible from a commit (Section 5) |
+| Start-up warm-up of about 50 s | After a restart or deployment the site answers 502 until the retrieval model and index are loaded | Intentional: no question meets the cold start (before 9 December the first question after a restart ran past the 45 s deadline and abstained) |
+| Kev (the fine-tuned decision model) needs a GPU or an Apple-silicon Mac; the trial account has no GPU quota | The VM runs v5 with the variant `jev_routing` (tool and domain decisions on Jev, the hosted LLM as fallback); the evaluated v5 decides the domain with Kev, escalating to Jev inside the calibrated band | `/api/status` shows the variant; the evaluation reports both. Hosting Kev needs GPU quota; on a CPU a decision takes several seconds, too slow for the latency targets (technical documentation, Section 11) |
+| Limits are counted in memory | A restart resets the per-minute counts and the daily count; clients behind one address share the per-minute limit | The daily cap is a cost guard, not an accounting record; the project's budget alerts remain the hard guard |
+| Public by default | Anyone with the link can ask questions, within the limits | `ACCESS_CODE` in `.env` restricts the site to people who have the code |
+| Hosted-model variability | The narration's wording can differ between calls at temperature 0; Vertex AI's shared quota can answer 429 under load | Figures and claims are checked by code before release; 429 is retried with a longer pause (`configs/model.yaml`) |
+| First streamed event | p95 0.97 s on 20 development questions, one at 1.64 s (target 1.5 s) | Reported as measured (`outputs/reports/m6_latency/`) |
+| Confidence badge | The badge's probability is not calibrated on held-out runs (objective O3) | The page shows the label and its reasons only, never a probability |

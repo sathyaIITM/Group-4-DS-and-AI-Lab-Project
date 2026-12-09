@@ -271,6 +271,8 @@ the evaluation runners call the same code through synchronous wrappers (`invoke_
 identical to the synchronous version on 172 development, demonstration and guardrail questions
 (v0 and v5). Timeouts, retries, the run deadline and the call budget are unchanged.
 
+**Known limitations of the deployment.** One VM without redundancy; a start-up warm-up of about 50 s; Kev not hosted (no GPU quota on the trial account), so the VM runs v5 with the `jev_routing` variant; in-memory limits; public access unless `ACCESS_CODE` is set. The full table, with effects and handling, is in `deployment/README.md`, Section 10.
+
 **How to interact.** Browser: https://35.200.220.121.sslip.io. API:
 `docs/api_doc.md`, for example
 
@@ -358,3 +360,13 @@ redeployments.
 ## 11. Future work and maintenance
 
 *(T3)*
+
+**Hosting Kev on the deployment.** The deployed VM runs v5 with the `jev_routing` variant because
+Kev, the fine-tuned 0.8B decision model, needs a GPU for interactive latency: on a CPU a domain
+decision took 3.4 to 5.5 s on an Apple M-series laptop (60 development states, float32, labels
+identical to the GPU-class server), which suggests 7 to 15 s on a cloud vCPU and a turn p95 near
+or above the 20 s target. Hosting it needs a billing account upgraded from the free trial and
+GPU quota ("GPUs (all regions)" and one NVIDIA T4 or L4 in `asia-south1`), then either a VM with
+one T4 (about USD 0.55 an hour on demand) or Cloud Run with a GPU and scaling to zero. With Kev
+hosted, the deployment runs v5 without a variant (domain on Kev, escalated to Jev inside the
+calibrated band), the configuration of the evaluation runs.

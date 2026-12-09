@@ -72,8 +72,6 @@ services:
       - ./data/processed:/srv/data/processed:ro
       # Run log and conversation memory (SQLite), kept across restarts.
       - api_outputs:/srv/outputs
-      # Embedding model for catalogue retrieval, downloaded once.
-      - hf_cache:/srv/.cache/huggingface
     depends_on:
       db:
         condition: service_healthy
@@ -112,7 +110,6 @@ services:
 
 volumes:
   api_outputs:
-  hf_cache:
   caddy_data:
   caddy_config:
   db_data:
