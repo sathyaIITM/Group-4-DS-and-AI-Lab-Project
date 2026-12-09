@@ -14,6 +14,7 @@ text must be written (query intent, SQL, narration, clarifying questions).
 ## Contents
 
 - [Status](#status)
+- [Quick start](#quick-start)
 - [Problem and users](#problem-and-users)
 - [Architecture](#architecture)
 - [Models](#models)
@@ -38,6 +39,26 @@ Milestone 5 (evaluation and analysis of results) was submitted on 26 November 20
 | Decision models | Kev-0.8B `ep3_s2` serves the domain decision (passes the gate against Jev); Kev and Laya compared under one matched fine-tuning protocol; tool selection stays on Jev |
 | Demonstration app | FastAPI service with a streaming browser page (`app/api`, `app/ui`) |
 | Next (Milestone 6) | Deployment, user interface, evidence and data provenance report, guardrails, v5 (light: code check of every stated value and the confidence badge), v6 (recalibration procedure) |
+
+## Quick start
+
+**Live demonstration:** https://35.200.220.121.sslip.io (agent v5 at the code-freeze tag
+`m6-freeze`; `GET /api/status` shows the deployed commit). Demonstration video: [FILL: link].
+
+Run it locally in five commands (Python 3.12 or 3.13; stub mode makes no model call and costs
+nothing):
+
+```bash
+git clone https://github.com/sathyaIITM/Group-4-DS-and-AI-Lab-Project.git && cd Group-4-DS-and-AI-Lab-Project
+python -m venv .venv && source .venv/bin/activate
+python -m pip install -e ".[dev,retrieval,eval,optimise]"
+python scripts/run_pipeline.py        # builds data/processed/ (or unzip the frozen data release)
+AGENT_LLM=stub AGENT_VERSION=v5 uvicorn app.api.main:app --port 8000   # open http://localhost:8000/
+```
+
+Live mode (Gemini on Vertex AI, about USD 0.02 a question), the Docker Compose stack and the cloud
+deployment are described in [`deployment/README.md`](deployment/README.md); the API in
+[`docs/api_doc.md`](docs/api_doc.md) and the user guide in [`docs/user_guide.md`](docs/user_guide.md).
 
 ## Problem and users
 
