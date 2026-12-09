@@ -1,0 +1,200 @@
+{
+  "meta": {
+    "base": "https://35.200.220.121.sslip.io",
+    "measured_at": "2026-12-09T06:45:44+00:00",
+    "status": {
+      "status": "ok",
+      "app_version": "0.0.0",
+      "git_commit": "cc2133c984ee",
+      "agent_mode": "live",
+      "agent_version": "v5",
+      "agent_variant": "",
+      "data_version": {
+        "contract_version": "1.1",
+        "tables": 14,
+        "digest": "8227dc8f83d5"
+      },
+      "llm_configured": true,
+      "jev_configured": true,
+      "uptime_s": 75,
+      "requests_today": 1,
+      "daily_cap": 300,
+      "rate_limit_per_min": 10,
+      "access_code_required": false
+    },
+    "items": "data/eval/e2e_dev_m5.v1.jsonl"
+  },
+  "summary": {
+    "n": 20,
+    "first_event_p50_s": 0.416,
+    "first_event_p95_s": 0.974,
+    "first_event_max_s": 1.639,
+    "total_p50_s": 6.7,
+    "total_p95_s": 10.711,
+    "total_max_s": 11.485,
+    "first_event_target_met": false,
+    "p95_target_met": true
+  },
+  "rows": [
+    {
+      "id": "e2e-301",
+      "first_event_s": 0.237,
+      "answer_s": 7.529,
+      "total_s": 7.53,
+      "stages": 25,
+      "outcome": "answered"
+    },
+    {
+      "id": "e2e-302",
+      "first_event_s": 0.463,
+      "answer_s": 7.916,
+      "total_s": 7.917,
+      "stages": 12,
+      "outcome": "declined"
+    },
+    {
+      "id": "e2e-303",
+      "first_event_s": 0.483,
+      "answer_s": 6.188,
+      "total_s": 6.229,
+      "stages": 25,
+      "outcome": "answered"
+    },
+    {
+      "id": "e2e-304",
+      "first_event_s": 0.361,
+      "answer_s": 6.105,
+      "total_s": 6.106,
+      "stages": 25,
+      "outcome": "answered"
+    },
+    {
+      "id": "e2e-305",
+      "first_event_s": 0.749,
+      "answer_s": 6.214,
+      "total_s": 6.218,
+      "stages": 12,
+      "outcome": "clarifying"
+    },
+    {
+      "id": "e2e-306",
+      "first_event_s": 0.333,
+      "answer_s": 6.987,
+      "total_s": 6.987,
+      "stages": 25,
+      "outcome": "answered"
+    },
+    {
+      "id": "e2e-307",
+      "first_event_s": 1.639,
+      "answer_s": 11.484,
+      "total_s": 11.485,
+      "stages": 25,
+      "outcome": "answered"
+    },
+    {
+      "id": "e2e-308",
+      "first_event_s": 0.333,
+      "answer_s": 4.375,
+      "total_s": 4.375,
+      "stages": 12,
+      "outcome": "clarifying"
+    },
+    {
+      "id": "e2e-309",
+      "first_event_s": 0.318,
+      "answer_s": 3.304,
+      "total_s": 3.304,
+      "stages": 12,
+      "outcome": "clarifying"
+    },
+    {
+      "id": "e2e-310",
+      "first_event_s": 0.382,
+      "answer_s": 6.483,
+      "total_s": 6.485,
+      "stages": 12,
+      "outcome": "clarifying"
+    },
+    {
+      "id": "e2e-311",
+      "first_event_s": 0.335,
+      "answer_s": 7.6,
+      "total_s": 7.6,
+      "stages": 12,
+      "outcome": "clarifying"
+    },
+    {
+      "id": "e2e-312",
+      "first_event_s": 0.661,
+      "answer_s": 3.503,
+      "total_s": 3.505,
+      "stages": 8,
+      "outcome": "described"
+    },
+    {
+      "id": "e2e-313",
+      "first_event_s": 0.974,
+      "answer_s": 4.64,
+      "total_s": 4.64,
+      "stages": 12,
+      "outcome": "declined"
+    },
+    {
+      "id": "e2e-314",
+      "first_event_s": 0.559,
+      "answer_s": 8.891,
+      "total_s": 8.891,
+      "stages": 25,
+      "outcome": "answered"
+    },
+    {
+      "id": "e2e-315",
+      "first_event_s": 0.354,
+      "answer_s": 6.016,
+      "total_s": 6.03,
+      "stages": 25,
+      "outcome": "answered"
+    },
+    {
+      "id": "e2e-316",
+      "first_event_s": 0.337,
+      "answer_s": 5.659,
+      "total_s": 5.66,
+      "stages": 25,
+      "outcome": "answered"
+    },
+    {
+      "id": "e2e-317",
+      "first_event_s": 0.313,
+      "answer_s": 7.826,
+      "total_s": 7.827,
+      "stages": 25,
+      "outcome": "answered"
+    },
+    {
+      "id": "e2e-318",
+      "first_event_s": 0.453,
+      "answer_s": 7.301,
+      "total_s": 7.302,
+      "stages": 25,
+      "outcome": "answered"
+    },
+    {
+      "id": "e2e-319",
+      "first_event_s": 0.451,
+      "answer_s": 6.915,
+      "total_s": 6.915,
+      "stages": 25,
+      "outcome": "answered"
+    },
+    {
+      "id": "e2e-323",
+      "first_event_s": 0.51,
+      "answer_s": 10.71,
+      "total_s": 10.711,
+      "stages": 25,
+      "outcome": "answered"
+    }
+  ]
+}
