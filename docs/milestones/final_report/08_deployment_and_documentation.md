@@ -2,8 +2,8 @@
 
 ### 8.1 What is deployed and where
 
-The agent is deployed at **https://35.200.220.121.sslip.io** from the code-freeze tag `m6-freeze`
-(commit `7d48bad`), agent version v5, in live mode. `GET /api/status` reports the deployed commit,
+The agent is deployed at **https://35.200.220.121.sslip.io** from the code-freeze tag `m6-freeze-2`
+(commit `cc2133c`), agent version v5, in live mode. `GET /api/status` reports the deployed commit,
 the agent version and mode, the data version (14 tables, contract 1.1) and the request counts, so
 that any answer shown in a demonstration can be traced to the submitted code.
 
@@ -53,20 +53,33 @@ day. Command: `python scripts/m6_guardrails.py`.
 ### 8.3 Latency
 
 Objective O5 sets the time to the first streamed event at most 1.5 s and the 95th percentile of a
-whole turn at most 20 s.
+whole turn at most 20 s (Milestone 5: 22.7-23.0 s).
 
-[FILL: C6 latency table from `scripts/m6_latency.py` against the deployed site (20 single-turn
-development questions): first event p50 and p95, whole turn p50 and p95, outcome counts; record in
-`outputs/reports/m6_latency/`.]
+**Deployed application** (task C6; `m6-freeze-2`, commit `cc2133c`, live, retrieval warm and
+hybrid; measured on 9 December 2026 at 12:15 IST from a laptop in India to the Mumbai VM; 20
+single-turn development questions sent one at a time to `POST /api/stream`):
 
-In the development runs on the Mac (132 items), the 95th percentile of a turn was 30 s, 45 s and
-51 s in three runs on 9 December; the 95th percentile of a single hosted-model call rose from 5.1 s
-to 15.6 s between the first and the third run, and 11 turns of the third run reached the 45 s run
-deadline. The p95 target is therefore **not met**. The first event is sent within 0.1 s, as the
-stages stream from the first node. The main cause is the number of sequential hosted-model calls
-per answered turn (about five) combined with the provider's variable response time; the measures
-taken are a per-call timeout of 20 s (`configs/model.yaml`), a call budget of eight, a stop when the same SQL error repeats, and
-streaming, so that the user sees progress at once.
+| Measure | p50 | p95 | Maximum | Target | Result |
+| --- | --- | --- | --- | --- | --- |
+| First streamed event | 0.42 s | 0.97 s | 1.64 s | at most 1.5 s | Met at the 95th percentile; one question of 20 exceeded it |
+| Whole turn | 6.70 s | 10.71 s | 11.49 s | p95 at most 20 s | Met |
+
+Outcomes: 12 answered, 5 clarifying questions, 2 declined, 1 described; the action matched the
+expected action on 19 of 20. Command: `python scripts/m6_latency.py --base
+https://35.200.220.121.sslip.io --n 20 --yes`; record `outputs/reports/m6_latency/
+latency_live_v5_cc2133c984ee.{md,json}`.
+
+**Evaluation runs.** The evaluation runs on the Mac (single worker, Kev served locally, run logs
+written for every node) are slower: in the four development runs of 9 December the 95th percentile
+of a turn was 30 s, 45 s, 51 s and 28 s, following the hosted model's response time (95th
+percentile of one call 5.1 s, 10.7 s, 15.6 s and 4.1 s). The first event was sent within 0.1 s in
+every run. O5 is therefore met by the deployed application under normal provider latency and not
+met when the provider is slow; the cause is the number of sequential hosted-model calls per
+answered turn (about five), which asynchronous execution does not shorten because each call
+depends on the previous one. The measures taken are a per-call timeout of 20 s
+(`configs/model.yaml`), a call budget of eight, a stop when the same SQL error repeats, a 45 s run
+deadline that ends a turn with an abstention, streaming of every stage, and asynchronous model
+calls so that the server handles concurrent users without blocking.
 
 ### 8.4 Resource constraints and how they were managed
 
@@ -75,7 +88,7 @@ streaming, so that the user sees progress at once.
 | No GPU on the VM or locally | Kev was fine-tuned on free Colab and Kaggle T4 GPUs; it is served on an Apple-silicon Mac for the evaluation runs; the deployed agent uses Jev for the decisions |
 | USD 300 cloud credit for the whole project | Cost guards in code (call budget, output-token caps per purpose, thinking levels per purpose), estimates before each paid run, a daily cap on the public site; spend recorded per run (about USD 0.02 per answered question) |
 | Vertex AI shared quota and variable latency | Single-worker evaluation runs, retries with back-off on transient errors, a run deadline that ends a turn with an abstention instead of hanging |
-| Frozen code for the final measurements | Code freeze tag `m6-freeze`; after it only documentation and deployment configuration changed |
+| Frozen code for the final measurements | Code freeze tag `m6-freeze` (7d48bad), then `m6-freeze-2` (cc2133c: asynchronous model calls, behaviour checked by a stub comparison of 172 final states and a live development run); after it only documentation and deployment configuration changed |
 
 ### 8.5 Documentation
 
@@ -89,7 +102,11 @@ streaming, so that the user sees progress at once.
 | `deployment/README.md` | Local and cloud set-up, environment variables, CI/CD, operation |
 | `docs/LICENSES.md` | Data and model licences |
 
-**Known issue.** The off-topic reply suggests the example question "Unemployment rate in Kerala in
-2022-23", which the agent declines because the PLFS table ends in June 2022. The text is in
-`src/analyst/agents/templates.py`; it was found after the code freeze and is left unchanged so that
-the deployed code is the measured code.
+**Known issues.** (1) The off-topic reply suggests the example question "Unemployment rate in
+Kerala in 2022-23", which the agent declines because the PLFS table ends in June 2022; the text is
+in `src/analyst/agents/templates.py` and was left unchanged after the code freeze. (2) Catalogue
+retrieval falls back silently to lexical matching when the embedding model cannot be loaded; on the
+VM this happened until 12:20 IST on 9 December, when the model's first download had failed, and
+measurements from that period are not reported. (3) The first question after the API restarts loads
+the retrieval model and index (about 48 s) and can reach the run deadline; a warm-up at start-up
+[FILL: merged in commit ... / remains open].
