@@ -118,7 +118,8 @@ data: {"node": "retrieve_catalogue_candidates", "detail": {"count": 4, "method":
   "requests_today": 1,
   "daily_cap": 300,
   "rate_limit_per_min": 10,
-  "access_code_required": false
+  "access_code_required": false,
+  "retrieval": "hybrid"
 }
 ```
 
@@ -135,6 +136,7 @@ data: {"node": "retrieve_catalogue_candidates", "detail": {"count": 4, "method":
 | `requests_today`, `daily_cap` | Questions accepted since midnight IST, and the daily cap (0 means no cap) |
 | `rate_limit_per_min` | Questions allowed per client address per 60 seconds (0 means no limit) |
 | `access_code_required` | Whether `X-Access-Code` is needed |
+| `retrieval` | Catalogue retrieval after start-up: `hybrid` (embedding model and index loaded), `lexical (<error>)` (fallback to word overlap) or `not warmed up` |
 
 `GET /healthz` returns `{"status": "ok", "version": ..., "llm": ..., "agent": ..., "variant": ...}`.
 

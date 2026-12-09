@@ -134,3 +134,44 @@ def test_an_access_code_is_required_when_set(
 
 def test_a_question_over_2000_characters_is_rejected(client: TestClient) -> None:
     assert client.post("/api/ask", json={"question": "x" * 2001}).status_code == 422
+
+
+def test_start_up_warms_retrieval_and_reports_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.api.main as api
+
+    from analyst.retrieval import catalogue
+
+    calls: list[bool] = []
+    monkeypatch.delenv("WARM_UP", raising=False)
+    monkeypatch.setattr(catalogue, "warm_up", lambda: calls.append(True))
+    with TestClient(api.app) as client:  # the context runs the start-up (lifespan)
+        assert calls == [True]
+        assert client.get("/api/status").json()["retrieval"] == "hybrid"
+
+
+def test_a_failed_warm_up_falls_back_and_the_server_still_starts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import app.api.main as api
+
+    from analyst.retrieval import catalogue
+
+    def broken() -> None:
+        raise OSError("model not downloadable")
+
+    monkeypatch.delenv("WARM_UP", raising=False)
+    monkeypatch.setattr(catalogue, "warm_up", broken)
+    with TestClient(api.app) as client:
+        assert client.get("/api/status").json()["retrieval"] == "lexical (OSError)"
+        assert client.get("/api/healthz").status_code == 200
+
+
+def test_warm_up_can_be_switched_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.api.main as api
+
+    from analyst.retrieval import catalogue
+
+    monkeypatch.setenv("WARM_UP", "0")
+    monkeypatch.setattr(catalogue, "warm_up", lambda: pytest.fail("warm-up ran"))
+    with TestClient(api.app) as client:
+        assert client.get("/api/status").json()["retrieval"].startswith("not warmed up")

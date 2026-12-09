@@ -27,12 +27,14 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import subprocess
 import threading
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -53,11 +55,42 @@ MAX_ROWS = 50  # result rows returned to the browser
 UI_PAGE = Path(__file__).resolve().parents[1] / "ui" / "static" / "index.html"
 CATALOGUE_JSON = Path("data/processed/catalogue.json")
 STARTED = time.time()
+LOG = logging.getLogger("analyst.api")
+# Catalogue retrieval state after start-up: "hybrid" when the embedding model and index are
+# loaded, "lexical (<error>)" when they could not be (the agent then ranks by word overlap).
+RETRIEVAL: dict[str, str] = {"mode": "not warmed up"}
 limiter = Limiter.from_env()
 
 NodeFn = Callable[[Any], dict[str, Any] | Awaitable[dict[str, Any]]]
 
-app = FastAPI(title="India analyst agent", version=__version__)
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Load the catalogue retrieval model and index before the first request.
+
+    On the 2-vCPU VM this takes about 50 s, longer than the 45 s run deadline: without it the
+    first question after every restart abstained (9 December). It runs in a worker thread and
+    the server accepts requests only when it is done (`deployment/deploy.sh` waits for
+    `/api/status`). A failure (no tables, model not downloadable) is logged and reported by
+    `/status`; retrieval then falls back to word overlap, as before. `WARM_UP=0` skips it."""
+    if os.environ.get("WARM_UP", "1") == "0":
+        RETRIEVAL["mode"] = "not warmed up (WARM_UP=0)"
+    else:
+        started = time.perf_counter()
+        try:
+            from analyst.retrieval.catalogue import warm_up
+
+            await asyncio.to_thread(warm_up)
+        except Exception as error:  # the agent still runs, with lexical retrieval
+            RETRIEVAL["mode"] = f"lexical ({type(error).__name__})"
+            LOG.warning("retrieval warm-up failed: %s", error)
+        else:
+            RETRIEVAL["mode"] = "hybrid"
+            LOG.info("retrieval warm-up done in %.1f s", time.perf_counter() - started)
+    yield
+
+
+app = FastAPI(title="India analyst agent", version=__version__, lifespan=lifespan)
 api = APIRouter()
 
 _nodes: dict[str, NodeFn] | None = None
@@ -270,6 +303,7 @@ async def status() -> dict[str, Any]:
         "daily_cap": limiter.daily_cap,
         "rate_limit_per_min": limiter.per_minute,
         "access_code_required": bool(limiter.access_code),
+        "retrieval": RETRIEVAL["mode"],
     }
 
 

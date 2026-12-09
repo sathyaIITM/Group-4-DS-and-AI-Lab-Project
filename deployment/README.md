@@ -80,6 +80,7 @@ Set in `.env` (never committed; `.env.example` lists every variable).
 | `ACCESS_CODE` | empty | When set, each question needs the header `X-Access-Code`; the page asks for it |
 | `GIT_COMMIT` | set by `deploy.sh` | Commit shown at `/api/status` |
 | `IMAGE_REGISTRY` | empty | On the VM: Artifact Registry path; `deploy.sh` pulls the images CI pushed instead of building |
+| `WARM_UP` | `1` | `0` skips loading the retrieval model at start-up (faster local starts; the first question then takes about 50 s) |
 
 ## 3. Inputs and outputs
 
@@ -317,6 +318,8 @@ demonstration video linked from the root `README.md`.
 | --- | --- |
 | Browser warns about the certificate on `sslip.io` | Ports 80/443 closed or `SITE_ADDRESS` wrong; check step 4 and `docker compose logs caddy` |
 | `/api/status` shows `llm_configured: false` | `AGENT_LLM` is not `live` or `GOOGLE_CLOUD_PROJECT` is empty in `.env` |
+| Site answers 502 for about a minute after a restart or deploy | Expected: the API loads the retrieval model and index before it accepts requests (`docker compose logs api` shows "retrieval warm-up done") |
+| `/api/status` shows `retrieval: lexical (...)` | The embedding model could not be loaded (first download from Hugging Face failed); `docker compose restart api` retries; the model is kept in the `hf_cache` volume once downloaded |
 | Answers fail with "An internal service did not respond correctly" | The service account lacks `roles/aiplatform.user`, or the VM was created without `--scopes=cloud-platform` |
 | `429` replies | Rate limit or daily cap reached (see `/api/status`); raise it in `.env` if intended |
 | Image build stops with "Killed" | Out of memory; `vm_setup.sh` adds 2 GB swap, check `swapon --show` |
