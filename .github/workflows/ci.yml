@@ -55,6 +55,7 @@ jobs:
         run: |
           docker build -f app/api/Dockerfile --build-arg GIT_COMMIT=${GITHUB_SHA::12} -t analyst-api:ci .
           docker build -f app/ui/Dockerfile -t analyst-ui:ci .
+          docker build -f app/admin/Dockerfile -t analyst-admin:ci .
       - name: Smoke test the API image in stub mode
         run: |
           docker run -d --name api -p 8000:8000 -e AGENT_LLM=stub analyst-api:ci

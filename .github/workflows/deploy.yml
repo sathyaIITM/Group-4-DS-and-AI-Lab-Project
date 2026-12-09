@@ -83,12 +83,14 @@ jobs:
           service_account: ${{ vars.GCP_CI_SA }}
       - uses: google-github-actions/setup-gcloud@v2
       - run: gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
-      - name: Build and push the API and UI images
+      - name: Build and push the API, UI and admin images
         run: |
           docker build -f app/api/Dockerfile --build-arg GIT_COMMIT="$COMMIT" -t "$REGISTRY/api:$COMMIT" .
           docker build -f app/ui/Dockerfile -t "$REGISTRY/ui:$COMMIT" .
+          docker build -f app/admin/Dockerfile -t "$REGISTRY/admin:$COMMIT" .
           docker push "$REGISTRY/api:$COMMIT"
           docker push "$REGISTRY/ui:$COMMIT"
+          docker push "$REGISTRY/admin:$COMMIT"
 
   deploy:
     needs: [test, image]

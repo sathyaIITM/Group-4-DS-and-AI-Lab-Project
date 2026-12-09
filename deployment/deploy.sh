@@ -35,10 +35,11 @@ echo "deploying ${REF} at ${GIT_COMMIT}"
 registry="$(grep -E '^IMAGE_REGISTRY=' .env | cut -d= -f2- || true)"
 if [ -n "${registry}" ]; then
   export API_IMAGE="${registry}/api:${GIT_COMMIT}" UI_IMAGE="${registry}/ui:${GIT_COMMIT}"
-  docker compose pull api ui
+  export ADMIN_IMAGE="${registry}/admin:${GIT_COMMIT}"
+  docker compose pull api ui admin
   docker compose up -d --no-build --remove-orphans
 else
-  docker compose build --build-arg GIT_COMMIT="${GIT_COMMIT}" api ui
+  docker compose build --build-arg GIT_COMMIT="${GIT_COMMIT}" api ui admin
   docker compose up -d --remove-orphans
 fi
 docker image prune -f >/dev/null
