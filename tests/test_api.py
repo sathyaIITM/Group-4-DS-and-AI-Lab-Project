@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -78,8 +79,11 @@ def test_status_reports_versions_backends_and_the_cap(client: TestClient) -> Non
         assert body["status"] == "ok" and body["agent_mode"] == "stub"
         assert body["git_commit"] and body["app_version"]
         assert {"llm_configured", "jev_configured", "uptime_s", "requests_today"} <= set(body)
-        assert body["data_version"]["tables"] >= 1
-        assert len(body["data_version"]["digest"]) == 12
+        data = body["data_version"]
+        if Path("data/processed/catalogue.json").exists():
+            assert data["tables"] >= 1 and len(data["digest"]) == 12
+        else:  # a fresh checkout (CI): the tables are git-ignored
+            assert data == {"contract_version": None, "tables": 0, "digest": None}
 
 
 def test_the_rate_limit_answers_429_with_a_plain_message(
