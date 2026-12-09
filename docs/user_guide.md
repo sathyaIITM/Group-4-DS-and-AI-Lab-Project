@@ -21,7 +21,7 @@ does not guess: when the tables do not hold what you asked for, it says so.
 
 ## Opening the app
 
-Open the address shared by the team (for example `https://<external-ip>.sslip.io`) in any
+Open the address shared by the team (https://35.200.220.121.sslip.io) in any
 modern browser. No account is needed. If the team has set an access code, the page asks for it
 once.
 

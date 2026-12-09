@@ -7,7 +7,7 @@ request and returns the answer with its evidence. Limits are applied by `app/api
 
 | Deployment | Base URL |
 | --- | --- |
-| Public demonstration (Compute Engine VM, behind Caddy) | `https://<external-ip>.sslip.io/api` *(address to be filled in at deployment)* |
+| Public demonstration (Compute Engine VM, behind Caddy) | `https://35.200.220.121.sslip.io/api` |
 | Local Docker Compose stack | `https://localhost/api` (Caddy's internal certificate: use `curl -k`) |
 | Local development server (`uvicorn app.api.main:app --port 8000`) | `http://localhost:8000` or `http://localhost:8000/api` |
 
@@ -27,7 +27,7 @@ API with the prefix removed, so the public paths are `/api/ask`, `/api/stream`, 
 ## Request body (`POST /ask` and `POST /stream`)
 
 ```json
-{"question": "Unemployment rate in Kerala in 2022-23", "conversation_id": null}
+{"question": "Unemployment rate in Kerala in 2021-22", "conversation_id": null}
 ```
 
 | Key | Type | Meaning |
@@ -154,11 +154,11 @@ requests for personal data, abusive or off-topic input).
 ## Examples
 
 ```bash
-BASE=https://<external-ip>.sslip.io/api
+BASE=https://35.200.220.121.sslip.io/api
 
 # One turn, JSON reply
 curl -s -X POST -H "Content-Type: application/json" \
-  -d '{"question":"Unemployment rate in Kerala in 2022-23"}' "$BASE/ask"
+  -d '{"question":"Unemployment rate in Kerala in 2021-22"}' "$BASE/ask"
 
 # A follow-up in the same conversation
 curl -s -X POST -H "Content-Type: application/json" \
@@ -178,29 +178,34 @@ curl -s "$BASE/status"
 curl -s "$BASE/healthz"
 ```
 
-### Full example reply (stub mode)
+### Full example reply (live)
 
-Stub mode (`AGENT_LLM=stub`) runs the whole graph without any model call; the query and the
-narration are placeholders, so the value below is not a real figure. Live replies have the same
-keys.
+A reply from the deployed agent (`m6-freeze`, commit `7d48bad168c0`, agent v5, live mode) on
+9 December 2026. Only `provenance_markdown` is shortened here; every other key is as returned.
 
 ```json
 {
-  "run_id": "d5466c0b-9ac3-4728-afe8-98b739e1d852",
-  "conversation_id": "fa93aa14-4c81-4ff8-9519-7b0129048d2b",
-  "question": "Unemployment rate in Kerala in 2022-23",
-  "interpreted_as": null,
-  "follow_up": null,
+  "run_id": "1c926727-e210-4c68-8dbb-13c0f69f532b",
+  "conversation_id": "8fb14fea-db25-4a4b-ba51-c459f5643dbb",
+  "question": "Unemployment rate in Kerala in 2021-22",
+  "interpreted_as": "Unemployment rate in Kerala in 2021-22",
+  "follow_up": false,
   "outcome": "answered",
   "cause": null,
-  "text": "The value is 1.",
+  "text": "The unemployment rate, usual status (ps+ss), for persons aged 15+ in Kerala in July-June survey year 2021-22 was 9.6 percent according to the Ministry of Statistics and Programme Implementation (via Rajya Sabha answer on data.gov.in).",
   "options": [],
-  "badge": "not_verified",
-  "badge_label": "Not verified",
-  "badge_reasons": [],
-  "domain": "other",
+  "badge": "verified",
+  "badge_label": "Checks passed",
+  "badge_reasons": [
+    "every check passed; no flagged data, assumption or uncertain decision"
+  ],
+  "domain": "labour",
   "tool": "run_sql",
-  "chart": {"type": "single_value", "reason": "one value", "vega_lite": null},
+  "chart": {
+    "type": "single_value",
+    "reason": "one value",
+    "vega_lite": null
+  },
   "evidence": {
     "dataset_id": "plfs_state_ur_usual_status",
     "sources": [
@@ -215,50 +220,301 @@ keys.
         "raw_sha256": "1c1b78de7d20ff7d75e40701fc3b940f0804c80032ba25bf79a78d1fb030b1a6"
       }
     ],
-    "sql": "SELECT 1.0 AS value",
-    "columns": ["value"],
-    "rows": [[1.0]],
+    "sql": "SELECT geo_name, period_label, indicator_id, value, unit, quality_flag FROM obs_plfs_state_ur_usual_status WHERE geo_code = 'state:kerala' AND period_type = 'survey_year' AND period_start >= '2021-07-01' AND period_end <= '2022-06-30' AND indicator_id = 'ur_usual_ps_ss' AND quality_flag != 'implausible' AND is_total_row = false",
+    "columns": [
+      "geo_name",
+      "period_label",
+      "indicator_id",
+      "value",
+      "unit",
+      "quality_flag"
+    ],
+    "rows": [
+      [
+        "Kerala",
+        "2021-22",
+        "ur_usual_ps_ss",
+        9.6,
+        "percent",
+        "reported"
+      ]
+    ],
     "row_count": 1,
     "assumptions": [],
     "caveats": [],
-    "checks": [{"name": "shape", "passed": true}],
-    "evidence_id": "ev_d5466c0b-9ac3-4728-afe8-98b739e1d852"
+    "checks": [
+      {
+        "name": "non_empty",
+        "passed": true
+      },
+      {
+        "name": "requested_indicators",
+        "passed": true
+      },
+      {
+        "name": "requested_places",
+        "passed": true
+      },
+      {
+        "name": "requested_periods",
+        "passed": true
+      },
+      {
+        "name": "value_quality",
+        "passed": true
+      },
+      {
+        "name": "derived_values",
+        "passed": true
+      }
+    ],
+    "evidence_id": "ev_1c926727-e210-4c68-8dbb-13c0f69f532b"
   },
-  "llm_calls": 0,
-  "cost_usd_est": 0,
+  "provenance": {
+    "report_id": "prov_1c926727-e210-4c68-8dbb-13c0f69f532b",
+    "run_id": "1c926727-e210-4c68-8dbb-13c0f69f532b",
+    "question": "Unemployment rate in Kerala in 2021-22",
+    "built_at": "2026-12-09T04:49:09.409107Z",
+    "method": "Built by code from the catalogue, the resolved plan, the executed query, its result rows, the derivations, the number check and the data; no language model writes any part of it.",
+    "source": {
+      "dataset_id": "plfs_state_ur_usual_status",
+      "title": "PLFS unemployment rate (%), usual status (ps+ss), persons aged 15+, by State/UT",
+      "publisher": "Ministry of Statistics and Programme Implementation (via Rajya Sabha answer on data.gov.in)",
+      "source_table": "State-wise unemployment rate (usual status), 2017-18 to 2021-22",
+      "obs_table": "obs_plfs_state_ur_usual_status",
+      "dataset_version": "1.0.0+1c1b78de",
+      "retrieved": "2026-10-23",
+      "raw_sha256": "1c1b78de7d20ff7d75e40701fc3b940f0804c80032ba25bf79a78d1fb030b1a6",
+      "licence": "Government Open Data License - India"
+    },
+    "scope": {
+      "indicators": [
+        {
+          "indicator_id": "ur_usual_ps_ss",
+          "label": "Unemployment rate, usual status (ps+ss), persons aged 15+",
+          "unit": "percent"
+        }
+      ],
+      "places": [
+        {
+          "requested": "Kerala",
+          "name": "Kerala",
+          "level": "state",
+          "code": "state:kerala"
+        }
+      ],
+      "all_places_level": null,
+      "periods": [
+        {
+          "requested": "2021-22",
+          "label": "2021-22",
+          "type": "survey_year",
+          "start": "2021-07-01",
+          "end": "2022-06-30",
+          "default_applied": null
+        }
+      ],
+      "categories": {},
+      "operation": "lookup"
+    },
+    "filters": [
+      {
+        "column": "geo_code",
+        "operator": "=",
+        "values": [
+          "state:kerala"
+        ],
+        "text": "geo_code = 'state:kerala'"
+      },
+      {
+        "column": "period_type",
+        "operator": "=",
+        "values": [
+          "survey_year"
+        ],
+        "text": "period_type = 'survey_year'"
+      },
+      {
+        "column": "period_start",
+        "operator": ">=",
+        "values": [
+          "2021-07-01"
+        ],
+        "text": "period_start >= '2021-07-01'"
+      },
+      {
+        "column": "period_end",
+        "operator": "<=",
+        "values": [
+          "2022-06-30"
+        ],
+        "text": "period_end <= '2022-06-30'"
+      },
+      {
+        "column": "indicator_id",
+        "operator": "=",
+        "values": [
+          "ur_usual_ps_ss"
+        ],
+        "text": "indicator_id = 'ur_usual_ps_ss'"
+      },
+      {
+        "column": "quality_flag",
+        "operator": "!=",
+        "values": [
+          "implausible"
+        ],
+        "text": "quality_flag <> 'implausible'"
+      },
+      {
+        "column": "is_total_row",
+        "operator": "=",
+        "values": [
+          "FALSE"
+        ],
+        "text": "is_total_row = FALSE"
+      }
+    ],
+    "calculation": {
+      "aggregations": [],
+      "group_by": [],
+      "order_by": [],
+      "limit": null,
+      "excludes_total_rows": true,
+      "derived": []
+    },
+    "result": {
+      "sql": "SELECT geo_name, period_label, indicator_id, value, unit, quality_flag FROM obs_plfs_state_ur_usual_status WHERE geo_code = 'state:kerala' AND period_type = 'survey_year' AND period_start >= '2021-07-01' AND period_end <= '2022-06-30' AND indicator_id = 'ur_usual_ps_ss' AND quality_flag != 'implausible' AND is_total_row = false",
+      "statement": "Unemployment rate, usual status (ps+ss), persons aged 15+, for Kerala in 2021-22.",
+      "columns": [
+        "geo_name",
+        "period_label",
+        "indicator_id",
+        "value",
+        "unit",
+        "quality_flag"
+      ],
+      "rows": [
+        [
+          "Kerala",
+          "2021-22",
+          "ur_usual_ps_ss",
+          9.6,
+          "percent",
+          "reported"
+        ]
+      ],
+      "row_count": 1,
+      "rows_shown": 1,
+      "exec_ms": 50
+    },
+    "quality": {
+      "summary": {
+        "dataset_id": "plfs_state_ur_usual_status",
+        "rows_used": 1,
+        "flag_counts": {
+          "reported": 1
+        },
+        "non_reported": 0,
+        "flagged_rows": [],
+        "flagged_rows_truncated": false,
+        "missing_places": [],
+        "missing_periods": [],
+        "missing_months": [],
+        "flag_explanations": {},
+        "table_caveats": [
+          "Survey years run July-June; a January-December figure cannot be derived from them.",
+          "The All India row is a published figure, not the sum or average of the States."
+        ]
+      },
+      "caveats": [],
+      "assumptions": []
+    },
+    "comparison": null,
+    "numbers": {
+      "traced": 1,
+      "untraced": 0,
+      "all_traced": true,
+      "items": [
+        {
+          "text": "9.6 percent",
+          "value": "9.6",
+          "matched": true,
+          "source": "cell",
+          "cell": {
+            "row": 0,
+            "column": "value"
+          },
+          "derived_id": null,
+          "formula": null,
+          "inputs": [],
+          "conversion": null,
+          "evidence_value": "9.6",
+          "tolerance": "0.05"
+        }
+      ]
+    },
+    "gaps": []
+  },
+  "provenance_markdown": "# Evidence and data provenance: Unemployment rate in Kerala in 2021-22\n\n_Built by code from the catalogue, the resolved plan, the executed query, its result row ... (2309 characters in all)",
+  "llm_calls": 3,
+  "cost_usd_est": 0.01316,
   "trace": [
-    "receive_request", "screen_request", "retrieve_catalogue_candidates",
-    "route_tool_and_domain", "escalate_to_jev", "resolve_routing_decision",
-    "retrieve_context_and_examples", "extract_query_intent", "resolve_places_periods_units",
-    "check_coverage", "generate_sql_with_hosted_llm", "validate_sql_with_sqlglot",
-    "execute_read_only_duckdb", "compute_derivations", "deterministic_result_checks",
-    "build_evidence_bundle", "narrate_from_result_only", "verify_numbers_deterministically",
-    "verify_claim_support_and_intent", "calibrate_end_to_end_confidence",
-    "decide_answer_or_abstain", "assemble_answer_and_evidence_panel", "select_chart_type",
-    "render_chart", "finalize_response"
+    "receive_request",
+    "screen_request",
+    "retrieve_catalogue_candidates",
+    "route_tool_and_domain",
+    "escalate_to_jev",
+    "resolve_routing_decision",
+    "retrieve_context_and_examples",
+    "extract_query_intent",
+    "resolve_places_periods_units",
+    "check_coverage",
+    "generate_sql_with_hosted_llm",
+    "validate_sql_with_sqlglot",
+    "execute_read_only_duckdb",
+    "compute_derivations",
+    "deterministic_result_checks",
+    "build_evidence_bundle",
+    "narrate_from_result_only",
+    "verify_numbers_deterministically",
+    "verify_claim_support_and_intent",
+    "calibrate_end_to_end_confidence",
+    "decide_answer_or_abstain",
+    "assemble_answer_and_evidence_panel",
+    "select_chart_type",
+    "render_chart",
+    "finalize_response"
   ],
   "history": [
     {
-      "question": "Unemployment rate in Kerala in 2022-23",
-      "standalone_question": null,
+      "question": "Unemployment rate in Kerala in 2021-22",
+      "standalone_question": "Unemployment rate in Kerala in 2021-22",
       "outcome": "answered",
       "dataset_id": "plfs_state_ur_usual_status",
-      "indicators": ["Stub"],
-      "places": [],
+      "indicators": [
+        "Unemployment rate, usual status (ps+ss), persons aged 15+"
+      ],
+      "places": [
+        "Kerala"
+      ],
       "all_places_level": null,
-      "periods": ["2010"],
+      "periods": [
+        "2021-22"
+      ],
       "categories": {},
-      "answer": "The value is 1."
+      "answer": "The unemployment rate, usual status (ps+ss), for persons aged 15+ in Kerala in July-June survey year 2021-22 was 9.6 percent according to the Ministry of Statistics and Programme Implementation (via Rajya Sabha answer on data.gov.in)."
     }
   ]
 }
 ```
 
-Generated with:
+Produced with:
 
 ```bash
-AGENT_LLM=stub AGENT_VERSION=v5 python -c "
-from fastapi.testclient import TestClient; import app.api.main as api, json
-print(json.dumps(TestClient(api.app).post('/api/ask',
-      json={'question': 'Unemployment rate in Kerala in 2022-23'}).json(), indent=2))"
+curl -s -X POST -H "Content-Type: application/json" \
+  -d '{"question":"Unemployment rate in Kerala in 2021-22"}' https://35.200.220.121.sslip.io/api/ask
 ```
+
+In stub mode (`AGENT_LLM=stub`) the reply has the same keys, but the query and the narration are
+placeholders and no model is called.

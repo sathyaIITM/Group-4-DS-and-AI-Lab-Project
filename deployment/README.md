@@ -6,8 +6,8 @@ hosted model), the one-time cloud set-up, the CI/CD pipeline, and day-to-day ope
 
 | Item | Value |
 | --- | --- |
-| Live URL | `https://<external-ip>.sslip.io` (filled in after step 5) |
-| API base | `https://<external-ip>.sslip.io/api` (reference: [`docs/api_doc.md`](../docs/api_doc.md)) |
+| Live URL | https://35.200.220.121.sslip.io |
+| API base | `https://35.200.220.121.sslip.io/api` (reference: [`docs/api_doc.md`](../docs/api_doc.md)) |
 | Deployed version | `AGENT_VERSION=v5`, Jev on the routing decisions; commit shown at `/api/status` |
 | Platform | Compute Engine `e2-medium` (2 vCPU, 4 GB), `asia-south1` (Mumbai), Debian 12, 30 GB disk |
 | Hosted model | Gemini on Vertex AI (`configs/model.yaml`), called with the VM's service account |
@@ -86,7 +86,7 @@ Set in `.env` (never committed; `.env.example` lists every variable).
 Input: one JSON object per question.
 
 ```json
-{"question": "Unemployment rate in Kerala in 2022-23", "conversation_id": null}
+{"question": "Unemployment rate in Kerala in 2021-22", "conversation_id": null}
 ```
 
 Output: the reply, with the outcome (`answered`, `charted`, `clarifying`, `declined`,
@@ -96,10 +96,10 @@ Provenance Report. A follow-up sends the returned `conversation_id`.
 
 ```bash
 curl -s -X POST -H "Content-Type: application/json" \
-  -d '{"question":"Unemployment rate in Kerala in 2022-23"}' https://<host>/api/ask
+  -d '{"question":"Unemployment rate in Kerala in 2021-22"}' https://35.200.220.121.sslip.io/api/ask
 curl -N -X POST -H "Content-Type: application/json" \
-  -d '{"question":"Unemployment rate in Kerala in 2022-23"}' https://<host>/api/stream
-curl -s https://<host>/api/status
+  -d '{"question":"Unemployment rate in Kerala in 2021-22"}' https://35.200.220.121.sslip.io/api/stream
+curl -s https://35.200.220.121.sslip.io/api/status
 ```
 
 Every key, a full example reply and the error codes are in [`docs/api_doc.md`](../docs/api_doc.md).

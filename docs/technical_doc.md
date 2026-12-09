@@ -259,12 +259,12 @@ and pull request and builds the API image; `.github/workflows/deploy.yml` is sta
 connects to the VM over SSH and runs `deployment/deploy.sh <ref>`, which checks out the commit,
 rebuilds the stack and checks `/api/status`.
 
-**How to interact.** Browser: `https://<external-ip>.sslip.io` *(address to be filled in)*. API:
+**How to interact.** Browser: https://35.200.220.121.sslip.io. API:
 `docs/api_doc.md`, for example
 
 ```bash
 curl -s -X POST -H "Content-Type: application/json" \
-  -d '{"question":"Unemployment rate in Kerala in 2022-23"}' https://<external-ip>.sslip.io/api/ask
+  -d '{"question":"Unemployment rate in Kerala in 2021-22"}' https://35.200.220.121.sslip.io/api/ask
 ```
 
 returns the reply keys `run_id`, `conversation_id`, `outcome`, `text`, `options`, `badge_label`,
