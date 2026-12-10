@@ -64,6 +64,28 @@ def test_invalid_sql_fails_after_two_repairs() -> None:
     assert [a.kind for a in state.sql] == ["generate", "repair", "repair"]
 
 
+def test_the_same_sql_error_twice_stops_after_one_repair() -> None:
+    # B6: a repair that fails with the error of the attempt it repaired is not repaired again.
+    state = run(validate_sql_with_sqlglot=["invalid:unknown_column"])
+    assert (state.outcome, state.outcome_cause) == ("failed", "sql_invalid")
+    assert state.counters.sql_repairs == 1
+    assert [a.kind for a in state.sql if not a.valid] == ["generate", "repair"]
+
+
+def test_different_sql_errors_use_both_repairs() -> None:
+    state = run(
+        validate_sql_with_sqlglot=["invalid:parse", "invalid:unknown_column", "invalid:parse"]
+    )
+    assert (state.outcome, state.outcome_cause) == ("failed", "sql_invalid")
+    assert state.counters.sql_repairs == 2
+
+
+def test_a_repaired_query_after_one_error_is_executed() -> None:
+    state = run(validate_sql_with_sqlglot=["invalid:parse", "valid"])
+    assert (state.outcome, state.outcome_cause) == ("answered", None)
+    assert state.counters.sql_repairs == 1
+
+
 def test_execution_error_fails_after_three_generations() -> None:
     state = run(execute_read_only_duckdb=["error"])
     assert (state.outcome, state.outcome_cause) == ("failed", "execution_error")

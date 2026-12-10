@@ -208,6 +208,8 @@ def test_phase2_joint_runs_use_the_ep3_recipe_on_the_joint_file() -> None:
     assert smoke.run_id == "smoke_local_joint" and smoke.data == config["phase2"]["smoke"]
     hashes = kev_runs.recorded_hashes(config)
     assert hashes[config["phase2"]["train"]] == config["phase2"]["train_sha256"]
+    if not Path(config["phase2"]["train"]).exists():  # git-ignored; CI and fresh worktrees
+        pytest.skip("phase-2 split not built: python scripts/build_phase2_split.py")
     status = kev_runs.check_data(config)
     assert all(status[f"phase2.{k}"] == "ok" for k in ("train", "calibration", "smoke"))
 

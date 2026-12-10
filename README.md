@@ -14,6 +14,7 @@ text must be written (query intent, SQL, narration, clarifying questions).
 ## Contents
 
 - [Status](#status)
+- [Quick start](#quick-start)
 - [Problem and users](#problem-and-users)
 - [Architecture](#architecture)
 - [Models](#models)
@@ -27,7 +28,8 @@ text must be written (query intent, SQL, narration, clarifying questions).
 
 ## Status
 
-Milestone 5 (evaluation and analysis of results) was submitted on 26 November 2026.
+Milestone 6 (deployment and documentation, final report) is submitted on 10 December 2026. The
+agent is deployed at https://35.200.220.121.sslip.io from the code-freeze tag `m6-freeze-4`.
 
 | Area | State |
 | --- | --- |
@@ -36,8 +38,29 @@ Milestone 5 (evaluation and analysis of results) was submitted on 26 November 20
 | Agent | LangGraph graph, built and tested; runs end to end with Gemini on Vertex AI |
 | Versions measured | v0-v2 (Milestone 4); v2 with the Milestone 5 fixes, v3 (GEPA-optimised intent prompt) and v4 (Kev on the domain decision) on 140 test items |
 | Decision models | Kev-0.8B `ep3_s2` serves the domain decision (passes the gate against Jev); Kev and Laya compared under one matched fine-tuning protocol; tool selection stays on Jev |
-| Demonstration app | FastAPI service with a streaming browser page (`app/api`, `app/ui`) |
-| Next (Milestone 6) | Deployment, user interface, evidence and data provenance report, guardrails, v5 (light: code check of every stated value and the confidence badge), v6 (recalibration procedure) |
+| Agent v5 (Milestone 6) | Code check of every stated number (trace to a result cell or a derived value), claim and intent check, confidence badge shown as a label, Evidence and Data Provenance Report built by code with every answer; asynchronous model calls |
+| Deployment | Docker Compose stack on a Compute Engine VM (Mumbai): Caddy (HTTPS), browser page, FastAPI service, Gemini on Vertex AI through the VM's service account; images built and pushed by GitHub Actions to Artifact Registry; input guardrails, rate limit and daily cap, `/status` |
+| Documentation | `docs/overview.md`, `docs/technical_doc.md`, `docs/user_guide.md`, `docs/api_doc.md`, `docs/LICENSES.md`, `deployment/README.md`; final report in `docs/milestones/` |
+
+## Quick start
+
+**Live demonstration:** https://35.200.220.121.sslip.io (agent v5 at the code-freeze tag
+`m6-freeze-4`; `GET /api/status` shows the deployed commit). Demonstration video: link to be added.
+
+Run it locally in five commands (Python 3.12 or 3.13; stub mode makes no model call and costs
+nothing):
+
+```bash
+git clone https://github.com/sathyaIITM/Group-4-DS-and-AI-Lab-Project.git && cd Group-4-DS-and-AI-Lab-Project
+python -m venv .venv && source .venv/bin/activate
+python -m pip install -e ".[dev,retrieval,eval,optimise]"
+python scripts/run_pipeline.py        # builds data/processed/ (or unzip the frozen data release)
+AGENT_LLM=stub AGENT_VERSION=v5 uvicorn app.api.main:app --port 8000   # open http://localhost:8000/
+```
+
+Live mode (Gemini on Vertex AI, about USD 0.02 a question), the Docker Compose stack and the cloud
+deployment are described in [`deployment/README.md`](deployment/README.md); the API in
+[`docs/api_doc.md`](docs/api_doc.md) and the user guide in [`docs/user_guide.md`](docs/user_guide.md).
 
 ## Problem and users
 
@@ -145,6 +168,23 @@ Sources, units and quirks of each table: [docs/specs/candidate_tables.md](docs/s
 | `stress_v1` ([data/labels/stress_v1/](data/labels/stress_v1/)) | 80 ambiguous, code-mixed and unfamiliar messages | Calibration of the domain decision on hard cases |
 
 ## Results
+
+**Milestone 6, final version** (v5 at `m6-freeze-4`; scorer v3; three runs each;
+[final report, Section 7](docs/milestones/Final_Project_Report.md);
+[outputs/reports/m6_test/](outputs/reports/m6_test/)):
+
+| Measure | v3 | v4 | v5 (final) | Target |
+| --- | --- | --- | --- | --- |
+| End-to-end success, 140 test items | 0.690 | 0.682 | **0.814** | - |
+| End-to-end success, 39 held-out items | - | - | **0.829** | - |
+| Abstention precision (O4) | 0.683 | 0.690 | **0.847** (two of three runs at least 0.85) | 0.85 |
+| Confidence badge ECE (O3), test / held-out | - | - | 0.067 / 0.033 | 0.10 |
+| Claim support, chart appropriateness (rule checks) | - | - | 1.000 / 1.000 | 0.95 / 0.90 |
+| Deployed latency: first event p95, turn p95 | - | - | 0.97 s, 10.7 s | 1.5 s, 20 s |
+
+- v5 against v4: +0.132 (McNemar p = 0.016); against v3: +0.124 (p = 0.0009).
+- Remaining errors per run: 11.3 incorrect answers, 4.0 unnecessary clarifications, 3.3 missed
+  declines, 2.7 unnecessary declines, 3.0 system failures, no abstention.
 
 Milestone 5 results ([Milestone 5 report](docs/milestones/Milestone5_Report.md)). All figures
 come from committed files under [outputs/](outputs/); costs are estimates from token counts.
@@ -263,6 +303,20 @@ with its output is listed in report Appendix A. Weights are not in git; run reco
 
 ## Repository layout
 
+How the course's recommended structure maps onto this repository:
+
+| Recommended | Here | Note |
+| --- | --- | --- |
+| `app/` (Streamlit or Gradio app) | `app/ui/` | Static browser page served by Caddy; streams from the API |
+| `api/` (FastAPI or Flask service) | `app/api/` | FastAPI: `/ask`, `/stream`, `/status`, `/healthz`, `/conversations/{id}` |
+| `src/` (model and pipeline code) | `src/analyst/` | Package `analyst` (layout below) |
+| `notebooks/` | `notebooks/` | EDA, Kev and Laya training notebooks |
+| `data/` (structure, links or samples) | `data/` | Evaluation sets, splits, labels and samples; the published tables (`data/processed/`) are built by `scripts/run_pipeline.py` or unzipped from the frozen data release |
+| `models/` (saved models or weights) | `models/` | Run registry; checkpoints are not tracked (Kev `ep3_s2` is kept by the team) |
+| `docs/` (overview, technical doc, user guide, API doc, licences) | `docs/` | `overview.md`, `technical_doc.md`, `user_guide.md`, `api_doc.md`, `LICENSES.md` |
+| `requirements.txt`, `README.md`, `LICENSE` | Repository root | `requirements.txt` holds the runtime pins; `requirements.lock.txt` the full evaluated environment |
+| (deployment) | `deployment/`, `docker-compose.yml`, `infra/`, `.github/workflows/` | VM set-up and deploy scripts, Compose stack, Caddy, CI and CD |
+
 ```
 app/           api (FastAPI service, /ask and /stream), ui (browser page), admin (health check only)
 configs/       agent, model, train, inference and evaluation settings; prompts; table sources
@@ -292,7 +346,9 @@ tests/         unit and integration tests
 
 | Document | Content |
 | --- | --- |
-| [Milestone 5 report](docs/milestones/Milestone5_Report.md), [slides](docs/milestones/Milestone5_TA_Presentation.pptx) | Evaluation and analysis of results (current) |
+| [Final project report](docs/milestones/Final_Project_Report.pdf) ([Markdown](docs/milestones/Final_Project_Report.md)) | Milestone 6: the whole project, ten sections |
+| [Overview](docs/overview.md), [technical documentation](docs/technical_doc.md), [user guide](docs/user_guide.md), [API](docs/api_doc.md), [licences](docs/LICENSES.md), [deployment](deployment/README.md) | Milestone 6 documentation |
+| [Milestone 5 report](docs/milestones/Milestone5_Report.md), [slides](docs/milestones/Milestone5_TA_Presentation.pptx) | Evaluation and analysis of results |
 | [Milestone 4 report](docs/milestones/Milestone4_Report.md), [slides](docs/milestones/Milestone4_TA_Presentation.pptx) | Training, configuration and evaluation |
 | [Milestone 3 report](docs/milestones/Milestone3_Report.md) | Architecture and end-to-end pipeline design |
 | [Milestone 2 report](docs/milestones/Milestone2_Report.md) | Dataset identification and preparation |

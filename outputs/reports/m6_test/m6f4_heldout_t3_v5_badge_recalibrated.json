@@ -1,0 +1,30 @@
+{
+  "runs": [
+    "outputs/predictions/m6f4_heldout_t3_v5_r1.jsonl",
+    "outputs/predictions/m6f4_heldout_t3_v5_r2.jsonl",
+    "outputs/predictions/m6f4_heldout_t3_v5_r3.jsonl"
+  ],
+  "released_answers": 69,
+  "per_badge": {
+    "verified": {
+      "answers": 23,
+      "successes": 23,
+      "success_rate": 1.0,
+      "probability": 0.781
+    },
+    "verified_with_caveats": {
+      "answers": 43,
+      "successes": 40,
+      "success_rate": 0.9302325581395349,
+      "probability": 0.906
+    },
+    "not_verified": {
+      "answers": 3,
+      "successes": 0,
+      "success_rate": 0.0,
+      "probability": 0.3477
+    }
+  },
+  "ece": 0.10321884057971009,
+  "brier": 0.06205415753623188
+}

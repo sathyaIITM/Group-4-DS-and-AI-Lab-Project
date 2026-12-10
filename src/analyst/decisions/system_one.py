@@ -95,7 +95,8 @@ class TimedAnswer(BaseModel):
 
 
 class SystemOneClient:
-    """Thin synchronous client; one call answers every question in the request."""
+    """Thin client, synchronous (`ask`, `ask_choice`) and asynchronous (`aask`, `aask_choice`);
+    one call answers every question in the request."""
 
     def __init__(
         self,
@@ -109,6 +110,23 @@ class SystemOneClient:
             headers["Authorization"] = f"Bearer {api_key}"
         self._model = model
         self._client = httpx.Client(base_url=base_url, headers=headers, timeout=timeout_s)
+        self._async_args: dict[str, Any] = {
+            "base_url": base_url,
+            "headers": headers,
+            "timeout": timeout_s,
+        }
+
+    async def _apost(self, payload: dict[str, Any]) -> tuple[dict[str, Any], float]:
+        """POST to the endpoint without blocking the event loop; returns the JSON body and the
+        latency. One client per call, so the client works from any event loop (each evaluation
+        worker thread runs its own)."""
+        async with httpx.AsyncClient(**self._async_args) as client:
+            started = time.perf_counter()
+            response = await client.post("/v1/systemone", json=payload)
+            latency = time.perf_counter() - started
+        response.raise_for_status()
+        body: dict[str, Any] = response.json()
+        return body, latency
 
     def ask(self, state: str, questions: dict[str, NoulQuestion]) -> TimedAnswer:
         """Ask yes-or-no questions about a state and return the answers with their latency."""
@@ -134,6 +152,30 @@ class SystemOneClient:
         latency = time.perf_counter() - started
         response.raise_for_status()
         parsed = ChoiceResponse.model_validate(response.json())
+        return TimedChoice(
+            answers=parsed.answers,
+            latency_s=latency,
+            input_tokens=parsed.usage.input_tokens,
+        )
+
+    async def aask(self, state: str, questions: dict[str, NoulQuestion]) -> TimedAnswer:
+        """The asynchronous form of `ask` (the agent's routing nodes)."""
+        payload = SystemOneRequest(state=state, model=self._model, questions=questions)
+        body, latency = await self._apost(payload.model_dump(exclude_none=True))
+        parsed = SystemOneResponse.model_validate(body)
+        return TimedAnswer(
+            probabilities={name: ans.noul for name, ans in parsed.answers.items()},
+            latency_s=latency,
+            input_tokens=parsed.usage.input_tokens,
+        )
+
+    async def aask_choice(
+        self, state: str | dict[str, Any], questions: dict[str, ChoiceQuestion]
+    ) -> TimedChoice:
+        """The asynchronous form of `ask_choice` (the agent's routing nodes)."""
+        payload = ChoiceRequest(state=state, model=self._model, questions=questions)
+        body, latency = await self._apost(payload.model_dump(exclude_none=True))
+        parsed = ChoiceResponse.model_validate(body)
         return TimedChoice(
             answers=parsed.answers,
             latency_s=latency,

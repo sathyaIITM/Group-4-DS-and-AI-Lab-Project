@@ -31,8 +31,11 @@ decisions:
     v2: [pass_through]
     v3: [pass_through]
     v4: [pass_through]
-    v5: [jev]                  # Should; abstain with `verifier_unavailable` if Jev is down
-    v6: [jev]
+    # Milestone 6: v5 verifies with deterministic rules (number trace, claim and intent check,
+    # tools/numbers.py and tools/claims.py). The Jev verifier was not adopted: as a component it
+    # separated supported from unsupported answers only weakly (AUROC 0.547, Milestone 5, I.4).
+    v5: [rules]
+    v6: [rules]
 
 # Variants change backend chains for one experiment row without changing the version ladder.
 # `jev_routing` ("v2 + Jev routing", 18 Nov): tool and domain on Jev, the hosted LLM only as the

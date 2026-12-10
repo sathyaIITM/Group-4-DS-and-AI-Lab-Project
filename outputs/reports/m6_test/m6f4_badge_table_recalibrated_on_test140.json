@@ -1,0 +1,30 @@
+{
+  "fitted_on": [
+    "outputs/predictions/m6f4_test_v5_r1.jsonl",
+    "outputs/predictions/m6f4_test_v5_r2.jsonl",
+    "outputs/predictions/m6f4_test_v5_r3.jsonl"
+  ],
+  "gold": [
+    "data/eval/e2e_test.v1.jsonl",
+    "data/eval/e2e_test_ext.v1.jsonl",
+    "data/eval/e2e_test_t1.v1.jsonl"
+  ],
+  "fitted": "2026-12-10",
+  "smoothing": "(successes + 2 x overall) / (answers + 2)",
+  "overall_success": 0.8692,
+  "answers": {
+    "verified": 54,
+    "verified_with_caveats": 203,
+    "not_verified": 3
+  },
+  "successes": {
+    "verified": 42,
+    "verified_with_caveats": 184,
+    "not_verified": 0
+  },
+  "probability": {
+    "verified": 0.781,
+    "verified_with_caveats": 0.906,
+    "not_verified": 0.3477
+  }
+}

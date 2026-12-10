@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from analyst.contracts.plan import InterpretationPlan
 from analyst.contracts.sql import SqlDraft
 from analyst.inference.llm import CallCounter, LlmCallRecord, LlmClient
+from analyst.utils.aio import run_sync
 
 _TABLE = re.compile(r"\bobs_[a-z0-9_]+\b", re.IGNORECASE)
 
@@ -37,7 +38,7 @@ def _as_json(value: Any) -> Any:
     return value.model_dump(mode="json") if isinstance(value, BaseModel) else value
 
 
-def generate_sql(
+async def agenerate_sql(
     plan: InterpretationPlan,
     schemas: Mapping[str, Any] | str,
     retrieved: Mapping[str, Any],
@@ -53,7 +54,7 @@ def generate_sql(
         "guidance": list(retrieved.get("cards", [])),
         "verified_examples": list(retrieved.get("examples", [])),
     }
-    draft, record = llm.structured(
+    draft, record = await llm.astructured(
         "sql",
         "sql",
         {
@@ -72,7 +73,23 @@ def generate_sql(
     return draft.model_copy(update={"sql": draft.sql.strip().rstrip(";")}), record
 
 
-def repair_sql(
+def generate_sql(
+    plan: InterpretationPlan,
+    schemas: Mapping[str, Any] | str,
+    retrieved: Mapping[str, Any],
+    prior_sql: str | None,
+    hints: list[str] | None,
+    llm: LlmClient,
+    counters: CallCounter,
+    regenerate: bool = False,
+) -> tuple[SqlDraft, LlmCallRecord]:
+    """Synchronous form of `agenerate_sql` (scripts and evaluation runners)."""
+    return run_sync(
+        agenerate_sql(plan, schemas, retrieved, prior_sql, hints, llm, counters, regenerate)
+    )
+
+
+async def arepair_sql(
     draft: SqlDraft,
     error: str,
     schemas: Mapping[str, Any] | str,
@@ -81,7 +98,7 @@ def repair_sql(
     counters: CallCounter,
 ) -> tuple[SqlDraft, LlmCallRecord]:
     """Repair SQL with the model using the error it raised."""
-    repaired, record = llm.structured(
+    repaired, record = await llm.astructured(
         "sql_repair",
         "sql_repair",
         {"sql": draft.sql, "statement": draft.statement, "error": error, "schema": schemas},
@@ -91,3 +108,15 @@ def repair_sql(
         node="bounded_sql_repair",
     )
     return repaired.model_copy(update={"sql": repaired.sql.strip().rstrip(";")}), record
+
+
+def repair_sql(
+    draft: SqlDraft,
+    error: str,
+    schemas: Mapping[str, Any] | str,
+    obs_table: str,
+    llm: LlmClient,
+    counters: CallCounter,
+) -> tuple[SqlDraft, LlmCallRecord]:
+    """Synchronous form of `arepair_sql` (scripts and evaluation runners)."""
+    return run_sync(arepair_sql(draft, error, schemas, obs_table, llm, counters))

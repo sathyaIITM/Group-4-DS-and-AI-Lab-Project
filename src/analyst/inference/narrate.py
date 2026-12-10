@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 
 from analyst.contracts.narration import Claim, Narration
 from analyst.inference.llm import CallCounter, LlmCallRecord, LlmClient
+from analyst.utils.aio import run_sync
 
 
 class NarrationReply(BaseModel):
@@ -48,7 +49,11 @@ def describe_period(window: Mapping[str, Any]) -> str | None:
     words = YEAR_KINDS.get(first, "year")
     if kind == "agri_year":
         words = "agricultural year"
-    return f"{words}, {names[first - 1]} {start[:4]} to {names[last - 1]} {end[:4]}"
+    span = f"{names[first - 1]} {start[:4]} to {names[last - 1]} {end[:4]}"
+    label = str(window.get("label") or "")
+    # The published label comes first ("fiscal year 2022-23"): an answer that gave only the
+    # months did not state the period as published (R10b, 9 Dec: 9 answers scored wrong on it).
+    return f"{words} {label} ({span})" if label else f"{words}, {span}"
 
 
 def _with_period_words(bundle: dict[str, Any]) -> dict[str, Any]:
@@ -83,7 +88,7 @@ def check_references(reply: NarrationReply, evidence: Mapping[str, Any]) -> None
                 raise ValueError(f"number {number.text!r}: no derived value {number.derived_id}")
 
 
-def narrate(
+async def anarrate(
     evidence: BaseModel | Mapping[str, Any],
     hints: list[str] | None,
     llm: LlmClient,
@@ -95,7 +100,7 @@ def narrate(
     standalone question ("And Maharashtra?" -> "Unemployment rate in Maharashtra, 2021-22")."""
     bundle = _with_period_words(_evidence_dict(evidence))
     asked = question or bundle.get("question", "")
-    reply, record = llm.structured(
+    reply, record = await llm.astructured(
         "narrate",
         "narrate",
         {"question": asked, "evidence": bundle, "hints": hints or None},
@@ -105,3 +110,15 @@ def narrate(
         node="narrate_from_result_only",
     )
     return Narration(attempt=attempt, text=reply.text, claims=reply.claims), record
+
+
+def narrate(
+    evidence: BaseModel | Mapping[str, Any],
+    hints: list[str] | None,
+    llm: LlmClient,
+    counters: CallCounter,
+    attempt: int = 1,
+    question: str | None = None,
+) -> tuple[Narration, LlmCallRecord]:
+    """Synchronous form of `anarrate` (scripts and evaluation runners)."""
+    return run_sync(anarrate(evidence, hints, llm, counters, attempt, question))

@@ -23,6 +23,7 @@ from pydantic import BaseModel
 from analyst.contracts.intent import QueryIntent
 from analyst.inference.llm import CallCounter, LlmCallRecord, LlmClient
 from analyst.inference.prompts import PromptRegistry
+from analyst.utils.aio import run_sync
 
 NONE_FIT = "none_fit"
 TABLE_FIELDS = (
@@ -160,15 +161,18 @@ def _checked_pointer(intent: QueryIntent, retrieved: Mapping[str, Any]) -> Query
     return intent.model_copy(update={"catalogue_dataset_id": None})
 
 
-def extract_intent(
+async def aextract_intent(
     question: str,
     retrieved: Mapping[str, Any],
     prior_plan: BaseModel | Mapping[str, Any] | None,
     llm: LlmClient,
     counters: CallCounter,
     history: list[dict[str, Any]] | None = None,
+    regenerate: bool = False,
 ) -> tuple[QueryIntent, LlmCallRecord]:
-    """Extract the query intent from a question with the model, using context and history."""
+    """Extract the query intent from a question with the model, using context and history.
+    `regenerate=True` asks again at the purpose's regeneration thinking level
+    (`configs/model.yaml`, `thinking.on_regenerate.intent`)."""
     prior = prior_plan.model_dump(mode="json") if isinstance(prior_plan, BaseModel) else prior_plan
     variables: dict[str, Any] = {
         # Fixed for a catalogue release, so the long prefix is cached by the provider.
@@ -179,7 +183,7 @@ def extract_intent(
     }
     if "history" in (getattr(llm, "registry", None) or PromptRegistry()).get("intent").inputs:
         variables["history"] = history or []  # intent v7: the last turns, oldest first
-    parsed, record = llm.structured(
+    parsed, record = await llm.astructured(
         "intent",
         "intent",
         variables,
@@ -187,5 +191,18 @@ def extract_intent(
         counters=counters,
         validate=lambda intent: check_intent(repair_indicator_ids(intent, retrieved), retrieved),
         node="extract_query_intent",
+        regenerate=regenerate,
     )
     return _tidy(parsed, retrieved), record
+
+
+def extract_intent(
+    question: str,
+    retrieved: Mapping[str, Any],
+    prior_plan: BaseModel | Mapping[str, Any] | None,
+    llm: LlmClient,
+    counters: CallCounter,
+    history: list[dict[str, Any]] | None = None,
+) -> tuple[QueryIntent, LlmCallRecord]:
+    """Synchronous form of `aextract_intent` (scripts and evaluation runners)."""
+    return run_sync(aextract_intent(question, retrieved, prior_plan, llm, counters, history))

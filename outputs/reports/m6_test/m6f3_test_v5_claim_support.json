@@ -1,0 +1,29 @@
+[
+  {
+    "run": "m6_test_v5_r1.jsonl",
+    "released_answers": 85,
+    "with_a_decided_check": 85,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  },
+  {
+    "run": "m6_test_v5_r2.jsonl",
+    "released_answers": 84,
+    "with_a_decided_check": 84,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  },
+  {
+    "run": "m6_test_v5_r3.jsonl",
+    "released_answers": 75,
+    "with_a_decided_check": 75,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  }
+]

@@ -1,0 +1,28 @@
+unit,kind,dimension,base_unit,factor,in_catalogue,surface_forms,source
+percent,unit,ratio,percent,1,true,%;per cent;percent;pc;percentage,Catalogue unit; values are percentages (0-100)
+percentage_point,unit,ratio,percent,1,false,percentage point;percentage points;pp;points,A difference of two percentages; same scale as percent
+index_2012_100,unit,index,index_2012_100,1,true,index;index points;points;base 2012=100,CPI index with base 2012 = 100 (MoSPI)
+mm,unit,length,mm,1,true,mm;millimetre;millimetres;millimeter;millimeters,Rainfall depth
+cm,unit,length,mm,10,false,cm;centimetre;centimetres;centimeter;centimeters,1 cm = 10 mm
+INR,unit,currency,INR,1,true,INR;Rs;Rs.;rupees;rupee;₹,Indian rupee
+INR_per_quintal,unit,price_per_mass,INR_per_kg,0.01,true,Rs/quintal;Rs per quintal;rupees per quintal;₹/quintal;per quintal;/qtl;per qtl,1 quintal = 100 kg (Agmarknet and MSP prices)
+INR_per_kg,unit,price_per_mass,INR_per_kg,1,false,Rs/kg;Rs per kg;rupees per kg;₹/kg;per kg;per kilo,Base for price per mass
+kg,unit,mass,kg,1,false,kg;kilogram;kilograms;kilo;kilos,Base for mass
+quintal,unit,mass,kg,100,false,quintal;quintals;qtl,1 quintal = 100 kg
+tonne,unit,mass,kg,1000,true,tonne;tonnes;ton;tons;t;metric tonne;MT,1 tonne = 1000 kg (crop production)
+bale_170kg,unit,mass,kg,170,true,bale;bales;bales of 170 kg;170 kg bales,"Cotton production is published in bales of 170 kg each (Ministry of Agriculture and Farmers Welfare, crop production statistics)"
+bale_180kg,unit,mass,kg,180,true,bale;bales;bales of 180 kg;180 kg bales,"Jute and mesta production is published in bales of 180 kg each (Ministry of Agriculture and Farmers Welfare, crop production statistics)"
+mixed_nuts_or_tonne,unit,mixed,mixed_nuts_or_tonne,1,true,nuts;million nuts;tonnes,"Coconut production is published in nuts for some States and in tonnes for others; never converted, the unit of each row applies"
+hectare,unit,area,hectare,1,true,hectare;hectares;ha,Crop area
+acre,unit,area,hectare,0.40468564224,false,acre;acres,1 acre = 0.40468564224 hectare
+count,unit,count,count,1,true,cases;crimes;incidents;number;count,Counts (NCRB)
+per_100000_population,unit,rate,per_100000_population,1,true,per lakh population;per 100000;per 1 lakh;per 100k;crime rate,NCRB crime rate per 100 000 population
+per_1000_live_births,unit,rate,per_1000_live_births,1,true,per 1000 live births;per thousand live births,SRS infant mortality rate
+per_1000_males,unit,rate,per_1000_males,1,true,females per 1000 males;per 1000 males;sex ratio,NFHS-5 sex ratio
+births_per_1000_women,unit,rate,births_per_1000_women,1,true,births per 1000 women,NFHS-5 adolescent fertility rate
+children_per_woman,unit,rate,children_per_woman,1,true,children per woman;births per woman;TFR,NFHS-5 total fertility rate
+lakh,scale,scale,one,100000,true,lakh;lakhs;lac;lacs;L,1 lakh = 100 000 (also the catalogue unit of NCRB population)
+crore,scale,scale,one,10000000,false,crore;crores;cr,1 crore = 10 000 000
+thousand,scale,scale,one,1000,false,thousand;thousands;k;'000,1 thousand = 1 000
+million,scale,scale,one,1000000,false,million;millions;mn,1 million = 1 000 000
+billion,scale,scale,one,1000000000,false,billion;billions;bn,1 billion = 1 000 000 000

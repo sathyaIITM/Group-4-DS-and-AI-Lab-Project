@@ -14,36 +14,83 @@ Routes:
 - `POST /stream`: the same turn as server-sent events: one `stage` event per graph node, then
   `answer` (the reply) and `done`.
 - `GET /conversations/{conversation_id}`: the turn history kept for the conversation.
+- `GET /status`: versions (app, git commit, agent, data), configured backends, uptime, and the
+  question count against the daily cap.
 - `GET /healthz`: liveness, with the agent mode.
+
+Limits (`app/api/limits.py`): questions per minute per client, a daily cap, and an optional
+access code (`RATE_LIMIT_PER_MIN`, `DAILY_QUESTION_CAP`, `ACCESS_CODE`).
 """
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+import logging
 import os
+import subprocess
 import threading
+import time
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from analyst import __version__
+from analyst.agents.tool_nodes import CLAIM_CHECK_VERSIONS, badge_inputs
+from analyst.tools.confidence import DISPLAY_LABELS, assign_badge
+from app.api.limits import Limiter, client_address
 
 AGENT_LLM = os.environ.get("AGENT_LLM", "stub")  # "live" spends cloud credit
 AGENT_VERSION = os.environ.get("AGENT_VERSION", "v0")
 AGENT_VARIANT = os.environ.get("AGENT_VARIANT") or None  # e.g. jev_routing (needs Jev's key)
 MAX_ROWS = 50  # result rows returned to the browser
 UI_PAGE = Path(__file__).resolve().parents[1] / "ui" / "static" / "index.html"
+CATALOGUE_JSON = Path("data/processed/catalogue.json")
+STARTED = time.time()
+LOG = logging.getLogger("analyst.api")
+# Catalogue retrieval state after start-up: "hybrid" when the embedding model and index are
+# loaded, "lexical (<error>)" when they could not be (the agent then ranks by word overlap).
+RETRIEVAL: dict[str, str] = {"mode": "not warmed up"}
+limiter = Limiter.from_env()
 
-NodeFn = Callable[[Any], dict[str, Any]]
+NodeFn = Callable[[Any], dict[str, Any] | Awaitable[dict[str, Any]]]
 
-app = FastAPI(title="India analyst agent", version=__version__)
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Load the catalogue retrieval model and index before the first request.
+
+    On the 2-vCPU VM this takes about 50 s, longer than the 45 s run deadline: without it the
+    first question after every restart abstained (9 December). It runs in a worker thread and
+    the server accepts requests only when it is done (`deployment/deploy.sh` waits for
+    `/api/status`). A failure (no tables, model not downloadable) is logged and reported by
+    `/status`; retrieval then falls back to word overlap, as before. `WARM_UP=0` skips it."""
+    if os.environ.get("WARM_UP", "1") == "0":
+        RETRIEVAL["mode"] = "not warmed up (WARM_UP=0)"
+    else:
+        started = time.perf_counter()
+        try:
+            from analyst.retrieval.catalogue import warm_up
+
+            await asyncio.to_thread(warm_up)
+        except Exception as error:  # the agent still runs, with lexical retrieval
+            RETRIEVAL["mode"] = f"lexical ({type(error).__name__})"
+            LOG.warning("retrieval warm-up failed: %s", error)
+        else:
+            RETRIEVAL["mode"] = "hybrid"
+            LOG.info("retrieval warm-up done in %.1f s", time.perf_counter() - started)
+    yield
+
+
+app = FastAPI(title="India analyst agent", version=__version__, lifespan=lifespan)
 api = APIRouter()
 
 _nodes: dict[str, NodeFn] | None = None
@@ -83,6 +130,33 @@ def _initial_state(request: AskRequest) -> Any:
     )
 
 
+def badge_display(state: Any) -> dict[str, Any]:
+    """The badge as the user sees it: a plain label and the reasons, no probability (v5)."""
+    if state.confidence is None or state.config.version not in CLAIM_CHECK_VERSIONS:
+        return {"badge_label": None, "badge_reasons": []}
+    stored = state.confidence.badge  # the badge the graph assigned; the label never differs
+    badge, reasons = assign_badge(badge_inputs(state))
+    if stored not in DISPLAY_LABELS:
+        return {"badge_label": None, "badge_reasons": []}
+    return {
+        "badge_label": DISPLAY_LABELS[stored],
+        "badge_reasons": reasons if badge == stored else [],
+    }
+
+
+def provenance_display(state: Any) -> dict[str, Any]:
+    """The provenance report of an answered turn, as JSON and as Markdown for download."""
+    from analyst.evidence.provenance import render_markdown
+
+    report = getattr(state, "provenance", None)
+    if report is None:
+        return {"provenance": None, "provenance_markdown": None}
+    return {
+        "provenance": report.model_dump(mode="json"),
+        "provenance_markdown": render_markdown(report),
+    }
+
+
 def reply_payload(state: Any) -> dict[str, Any]:
     """The reply for the browser, from the final state only (no new figures)."""
     from analyst.agents.memory import ConversationMemory
@@ -102,6 +176,7 @@ def reply_payload(state: Any) -> dict[str, Any]:
         "text": state.response_text,
         "options": list(pending.options) if pending else [],
         "badge": state.confidence.badge if state.confidence else None,
+        **badge_display(state),
         "domain": state.routing.final_domain if state.routing else None,
         "tool": state.routing.final_tool if state.routing else None,
         "chart": (
@@ -110,6 +185,8 @@ def reply_payload(state: Any) -> dict[str, Any]:
             else None
         ),
         "evidence": None,
+        # Evidence and Data Provenance Report (Milestone 6): JSON and Markdown, built by code.
+        **provenance_display(state),
         "llm_calls": len(records),
         "cost_usd_est": round(sum(r.cost_usd_est or 0.0 for r in records), 5),
         "trace": [e.stage for e in state.events if e.stage],
@@ -133,11 +210,19 @@ def reply_payload(state: Any) -> dict[str, Any]:
     return payload
 
 
-def _run(request: AskRequest) -> dict[str, Any]:
-    """Run the agent graph to completion for one request and return the reply payload."""
-    from analyst.agents.graph import invoke_graph
+async def _run(request: AskRequest) -> dict[str, Any]:
+    """Run the agent graph to completion for one request and return the reply payload.
 
-    return reply_payload(invoke_graph(_initial_state(request), overrides=agent_nodes()))
+    The graph runs on the event loop (`ainvoke`): its model calls are awaited and its
+    synchronous nodes run in worker threads (`graph.off_loop`). Building the live nodes (once),
+    the initial state (configuration files) and the reply (SQLite memory) are blocking, so they
+    run in worker threads as well."""
+    from analyst.agents.graph import ainvoke_graph
+
+    state = await asyncio.to_thread(_initial_state, request)
+    nodes = await asyncio.to_thread(agent_nodes)
+    final = await ainvoke_graph(state, overrides=nodes)
+    return await asyncio.to_thread(reply_payload, final)
 
 
 @api.get("/healthz")
@@ -152,58 +237,122 @@ async def healthz() -> dict[str, str]:
     }
 
 
-@api.post("/ask")
+async def enforce_limits(request: Request) -> None:
+    """Apply the access code, the per-client rate limit and the daily cap to one question."""
+    limiter.check(client_address(request), request.headers.get("x-access-code"))
+
+
+def git_commit() -> str:
+    """The deployed commit: `GIT_COMMIT` (set when the image is built), else `git rev-parse`."""
+    commit = os.environ.get("GIT_COMMIT", "").strip()
+    if commit:
+        return commit[:12]
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short=12", "HEAD"],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+    except OSError:
+        return "unknown"
+    return out.stdout.strip() or "unknown"
+
+
+def data_version(path: Path = CATALOGUE_JSON) -> dict[str, Any]:
+    """The published catalogue's contract version, table count and a digest of the table
+    versions (each `dataset_version` ends with the raw file's SHA-256 prefix)."""
+    try:
+        catalogue = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"contract_version": None, "tables": 0, "digest": None}
+    versions = sorted(f"{t['dataset_id']}={t['dataset_version']}" for t in catalogue["tables"])
+    return {
+        "contract_version": catalogue.get("contract_version"),
+        "tables": len(versions),
+        "digest": hashlib.sha256("\n".join(versions).encode()).hexdigest()[:12],
+    }
+
+
+def backends() -> dict[str, bool]:
+    """Whether the hosted LLM and Jev have what they need (no call is made)."""
+    return {
+        "llm_configured": AGENT_LLM == "live" and bool(os.environ.get("GOOGLE_CLOUD_PROJECT")),
+        "jev_configured": bool(os.environ.get("TYPESAFE_API_KEY")),
+    }
+
+
+@api.get("/status")
+async def status() -> dict[str, Any]:
+    """What is deployed and how much of today's question cap is used."""
+    commit, data = await asyncio.gather(
+        asyncio.to_thread(git_commit), asyncio.to_thread(data_version)
+    )
+    return {
+        "status": "ok",
+        "app_version": __version__,
+        "git_commit": commit,
+        "agent_mode": AGENT_LLM,
+        "agent_version": AGENT_VERSION,
+        "agent_variant": AGENT_VARIANT or "",
+        "data_version": data,
+        **backends(),
+        "uptime_s": int(time.time() - STARTED),
+        "requests_today": limiter.requests_today(),
+        "daily_cap": limiter.daily_cap,
+        "rate_limit_per_min": limiter.per_minute,
+        "access_code_required": bool(limiter.access_code),
+        "retrieval": RETRIEVAL["mode"],
+    }
+
+
+@api.post("/ask", dependencies=[Depends(enforce_limits)])
 async def ask(request: AskRequest) -> dict[str, Any]:
     """Run one turn and return the reply with its evidence."""
-    return await asyncio.to_thread(_run, request)
+    return await _run(request)
 
 
 async def _events(request: AskRequest) -> AsyncIterator[dict[str, str]]:
-    """Stream graph updates for one request as server-sent events."""
+    """Stream graph updates for one request as server-sent events (`astream`): one `stage`
+    event per node as it finishes, then `answer` (or `error`), then `done`. When the browser
+    disconnects, the stream is cancelled and so is the run, including a model call in flight."""
     from analyst.agents.graph import RECURSION_LIMIT, build_graph
     from analyst.agents.state import AnalystState
 
-    loop = asyncio.get_running_loop()
-    queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
-    state = _initial_state(request)
+    def event(name: str, data: Any) -> dict[str, str]:
+        """One server-sent event with a JSON body."""
+        return {"event": name, "data": json.dumps(data, default=str)}
 
-    def work() -> None:
-        """Run the graph in a worker thread and pass each update to the event queue."""
+    try:
+        state = await asyncio.to_thread(_initial_state, request)
+        graph = build_graph(await asyncio.to_thread(agent_nodes))
         final: dict[str, Any] | None = None
-        try:
-            graph = build_graph(agent_nodes())
-            chunks: Any = graph.stream(
-                state.model_dump(),
-                config={"recursion_limit": RECURSION_LIMIT},
-                stream_mode=["updates", "values"],
-            )
-            for mode, chunk in chunks:
-                if mode == "values":
-                    final = dict(chunk)
-                    continue
-                for node, update in dict(chunk or {}).items():
-                    events = (update or {}).get("events") or []
-                    payload = events[-1].payload if events else {}
-                    loop.call_soon_threadsafe(
-                        queue.put_nowait, ("stage", {"node": node, "detail": payload})
-                    )
-            reply = reply_payload(AnalystState.model_validate(final)) if final else None
-            loop.call_soon_threadsafe(queue.put_nowait, ("answer", reply))
-        except Exception as error:  # the browser gets the failure, not a hung stream
-            detail = {"error": type(error).__name__, "detail": str(error)[:300]}
-            loop.call_soon_threadsafe(queue.put_nowait, ("error", detail))
-        finally:
-            loop.call_soon_threadsafe(queue.put_nowait, ("done", {}))
-
-    threading.Thread(target=work, daemon=True).start()
-    while True:
-        name, data = await queue.get()
-        yield {"event": name, "data": json.dumps(data, default=str)}
-        if name == "done":
-            break
+        chunks: Any = graph.astream(
+            state.model_dump(),
+            config={"recursion_limit": RECURSION_LIMIT},
+            stream_mode=["updates", "values"],
+        )
+        async for mode, chunk in chunks:
+            if mode == "values":
+                final = dict(chunk)
+                continue
+            for node, update in dict(chunk or {}).items():
+                events = (update or {}).get("events") or []
+                payload = events[-1].payload if events else {}
+                yield event("stage", {"node": node, "detail": payload})
+        reply = (
+            await asyncio.to_thread(reply_payload, AnalystState.model_validate(final))
+            if final
+            else None
+        )
+        yield event("answer", reply)
+    except Exception as error:  # the browser gets the failure, not a hung stream
+        yield event("error", {"error": type(error).__name__, "detail": str(error)[:300]})
+    yield event("done", {})
 
 
-@api.post("/stream")
+@api.post("/stream", dependencies=[Depends(enforce_limits)])
 async def stream(request: AskRequest) -> EventSourceResponse:
     """The same turn as server-sent events (`stage`, `answer` or `error`, then `done`)."""
     return EventSourceResponse(_events(request))
@@ -216,10 +365,8 @@ async def conversation(conversation_id: str) -> dict[str, Any]:
 
     if len(conversation_id) > 64:
         raise HTTPException(status_code=400, detail="conversation id too long")
-    return {
-        "conversation_id": conversation_id,
-        "history": ConversationMemory().get(conversation_id).get("history", []),
-    }
+    saved = await asyncio.to_thread(ConversationMemory().get, conversation_id)
+    return {"conversation_id": conversation_id, "history": saved.get("history", [])}
 
 
 app.include_router(api)

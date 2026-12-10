@@ -9,8 +9,20 @@
 | M3 Model architecture and end-to-end pipeline (5 November 2026) | [Milestone3_Report.md](milestones/Milestone3_Report.md) | [Milestone3_TA_Presentation.pptx](milestones/Milestone3_TA_Presentation.pptx) |
 | M4 Model training, configuration and evaluation (19 November 2026) | [Milestone4_Report.md](milestones/Milestone4_Report.md) | [Milestone4_TA_Presentation.pptx](milestones/Milestone4_TA_Presentation.pptx) |
 | M5 Evaluation and analysis of results (26 November 2026) | [Milestone5_Report.md](milestones/Milestone5_Report.md) | [Milestone5_TA_Presentation.pptx](milestones/Milestone5_TA_Presentation.pptx) |
+| M6 Deployment and documentation; final project report (10 December 2026) | [Final_Project_Report.md](milestones/Final_Project_Report.md), [Final_Project_Report.pdf](milestones/Final_Project_Report.pdf) | |
 
 Figures used by the reports are in [milestones/figures/](milestones/figures/).
+
+## Milestone 6 documentation
+
+| Document | Content |
+| --- | --- |
+| [overview.md](overview.md) | Purpose, architecture diagram, deployed components |
+| [technical_doc.md](technical_doc.md) | Environment, data pipeline, models, training, evaluation, inference, deployment, design, error handling, reproducibility, future work |
+| [user_guide.md](user_guide.md) | For non-technical users: asking questions, reading answers, the evidence panel, troubleshooting |
+| [api_doc.md](api_doc.md) | REST API: routes, request and reply keys, examples, error codes |
+| [LICENSES.md](LICENSES.md) | Code licence, dataset licences, model sources |
+| [../deployment/README.md](../deployment/README.md) | Running locally, cloud set-up, CI/CD, operation, known limitations |
 
 ## Specifications
 

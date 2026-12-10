@@ -1,0 +1,28 @@
+{
+  "fitted_on": [
+    "outputs/predictions/m5_dev_v2_r1.jsonl"
+  ],
+  "gold": [
+    "data/eval/e2e_dev.v1.jsonl",
+    "data/eval/e2e_dev_extra.v1.jsonl",
+    "data/eval/e2e_dev_m5.v1.jsonl"
+  ],
+  "fitted": "2026-12-08",
+  "smoothing": "(successes + 2 x overall) / (answers + 2)",
+  "overall_success": 0.9216,
+  "answers": {
+    "verified": 8,
+    "verified_with_caveats": 42,
+    "not_verified": 1
+  },
+  "successes": {
+    "verified": 8,
+    "verified_with_caveats": 39,
+    "not_verified": 0
+  },
+  "probability": {
+    "verified": 0.9843,
+    "verified_with_caveats": 0.9283,
+    "not_verified": 0.6144
+  }
+}

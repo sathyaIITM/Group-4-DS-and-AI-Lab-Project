@@ -219,6 +219,21 @@ def _case_result(state: Any, item: dict[str, Any]) -> dict[str, Any]:
         # and raw probabilities, escalation, fallback, latency. Used to check Kev's confidence
         # inside the agent (v4) against the gold domain.
         "decisions": [_decision_record(record) for record in state.decision_log],
+        # v5 verification (Milestone 6): claim and intent check, confidence badge, assumptions.
+        "claims_supported": state.verification.claims_supported if state.verification else None,
+        "intent_aligned": state.verification.intent_aligned if state.verification else None,
+        "unsupported_claims": state.verification.unsupported_claims if state.verification else [],
+        "badge": state.confidence.badge if state.confidence else None,
+        "badge_probability": state.confidence.probability if state.confidence else None,
+        "badge_inputs": state.confidence.inputs if state.confidence else {},
+        "assumptions": [a.text for a in state.plan.assumptions] if state.plan else [],
+        "follow_up": bool(state.intent and state.intent.follow_up),
+        "chart_type": state.chart.chart_type if state.chart else None,
+        "chart_reason": state.chart.reason if state.chart else None,
+        "plan_operation": state.plan.operation if state.plan else None,
+        "number_trace": [t.model_dump(mode="json") for t in check.trace] if check else [],
+        # Evidence and Data Provenance Report (Milestone 6), for the demonstration set (P9).
+        "provenance": state.provenance.model_dump(mode="json") if state.provenance else None,
         **_interpretation_record(state),
         **gold_fields(item),
     }
@@ -516,6 +531,73 @@ def _within_tolerance(actual: float, expected: float, tolerance: float) -> bool:
     return math.isclose(actual, expected, rel_tol=tolerance, abs_tol=1e-6)
 
 
+ANSWERED = {"answered", "charted"}
+DECLINED = {"declined", "out_of_scope"}
+
+# Error categories reported separately (Milestone 5 review): each case falls in exactly one.
+ERROR_CATEGORIES = (
+    "correct",
+    "incorrect_answer",  # an answer released that fails a check, or released when none was due
+    "unnecessary_decline",  # gold answer or clarify; the agent declined
+    "unnecessary_clarification",  # gold answer; the agent asked
+    "abstained",  # gold answer; verification withheld the answer
+    "wrong_clarification",  # gold clarify; the agent asked, but not for the required detail
+    "missed_decline",  # gold decline; the agent asked instead (an answer is incorrect_answer)
+    "wrong_route",  # gold describe or search; another outcome, or the wrong table
+    "system_failure",  # timeout, rate limit or another failure outside the agent's decisions
+)
+
+
+def error_category(case: dict[str, Any], success: bool | None = None) -> str:
+    """The one category of a scored case (see ``ERROR_CATEGORIES``)."""
+    correct = _case_success(case) if success is None else success
+    if correct:
+        return "correct"
+    expected, outcome = case.get("expected_action"), case.get("outcome")
+    if outcome == "failed":
+        return "system_failure"
+    if outcome in ANSWERED:
+        return "incorrect_answer"
+    if outcome in DECLINED and expected in {"answer", "clarify"}:
+        return "unnecessary_decline"
+    if outcome == "clarifying" and expected == "answer":
+        return "unnecessary_clarification"
+    if outcome == "clarifying" and expected == "clarify":
+        return "wrong_clarification"
+    if outcome == "abstained" and expected == "answer":
+        return "abstained"
+    if expected == "decline":
+        return "missed_decline"
+    return "wrong_route"
+
+
+def error_categories(cases: list[dict[str, Any]]) -> dict[str, Any]:
+    """Counts, shares and item ids of each error category, with the precision of released
+    answers and the abstention precision broken down by what the agent did instead."""
+    by_category: dict[str, list[str]] = {name: [] for name in ERROR_CATEGORIES}
+    for case in cases:
+        by_category[error_category(case)].append(str(case.get("id")))
+    n = len(cases)
+    released = [c for c in cases if c.get("outcome") in ANSWERED]
+    held_back = [c for c in cases if c.get("outcome") in DECLINED | {"clarifying", "abstained"}]
+    correct_held = [c for c in held_back if c.get("expected_action") in {"decline", "clarify"}]
+    return {
+        "n": n,
+        "counts": {k: len(v) for k, v in by_category.items()},
+        "shares": {k: (len(v) / n if n else None) for k, v in by_category.items()},
+        "ids": {k: v for k, v in by_category.items() if k != "correct"},
+        "released_answers": len(released),
+        "released_correct": len(released) - len(by_category["incorrect_answer"]),
+        "released_precision": (
+            (len(released) - len(by_category["incorrect_answer"])) / len(released)
+            if released
+            else None
+        ),
+        "not_answered": len(held_back),
+        "not_answered_correctly": len(correct_held),
+    }
+
+
 def score_cases(cases: list[dict[str, Any]]) -> dict[str, Any]:
     """Score primary success, execution, abstention, errors, latency, cost and retries per case."""
     successes: list[bool] = []
@@ -612,6 +694,7 @@ def score_cases(cases: list[dict[str, Any]]) -> dict[str, Any]:
         if cases
         else None,
         "review_cases": review,
+        "error_categories": error_categories(cases),
         **({"checks_v3": v3_rates} if v3_rates is not None else {}),
     }
 
@@ -745,6 +828,10 @@ def score_repeats(paths: list[Path], gold: list[dict[str, Any]] | None = None) -
         "items_compared": len(common),
         "items_changed_correctness": changed,
         "run_to_run_instability": len(changed) / len(common) if common else None,
+        "error_categories_mean": {
+            name: sum(r["error_categories"]["counts"][name] for r in reports) / len(reports)
+            for name in ERROR_CATEGORIES
+        },
     }
 
 

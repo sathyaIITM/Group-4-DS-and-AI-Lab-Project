@@ -1,7 +1,13 @@
 """Shared contracts (design document Section 4), with the runtime additions in `runtime.py`."""
 
 from analyst.contracts.chart import ChartSpec, ChartType
-from analyst.contracts.checks import CheckOutcome, CheckReport, FailureClass, NumberCheck
+from analyst.contracts.checks import (
+    CheckOutcome,
+    CheckReport,
+    FailureClass,
+    NumberCheck,
+    NumberTrace,
+)
 from analyst.contracts.common import (
     Assumption,
     Caveat,
@@ -65,6 +71,7 @@ __all__ = [
     "Narration",
     "NumberCheck",
     "NumberRef",
+    "NumberTrace",
     "Operation",
     "Outcome",
     "PeriodType",

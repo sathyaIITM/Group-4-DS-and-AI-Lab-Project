@@ -1,0 +1,73 @@
+alias,canonical,ambiguous,form,evidence
+UP,Uttar Pradesh,false,common abbreviation,rule D6c list; ISO 3166-2:IN code IN-UP
+U.P.,Uttar Pradesh,false,common abbreviation,dotted form of UP
+MP,Madhya Pradesh,false,common abbreviation,rule D6c list; ISO 3166-2:IN code IN-MP
+M.P.,Madhya Pradesh,false,common abbreviation,dotted form of MP
+TN,Tamil Nadu,false,common abbreviation,rule D6c list; ISO 3166-2:IN code IN-TN
+T.N.,Tamil Nadu,false,common abbreviation,dotted form of TN
+AP,Andhra Pradesh,false,common abbreviation,rule D6c list; ISO 3166-2:IN code IN-AP. Before June 2014 Andhra Pradesh included Telangana; the table's own State rows apply
+A.P.,Andhra Pradesh,false,common abbreviation,dotted form of AP
+HP,Himachal Pradesh,false,common abbreviation,rule D6c list; ISO 3166-2:IN code IN-HP
+H.P.,Himachal Pradesh,false,common abbreviation,dotted form of HP
+WB,West Bengal,false,common abbreviation,rule D6c list; ISO 3166-2:IN code IN-WB
+W.B.,West Bengal,false,common abbreviation,dotted form of WB
+J&K,Jammu and Kashmir,false,common abbreviation,rule D6c list
+J and K,Jammu and Kashmir,false,common abbreviation,spelled form of J&K
+JK,Jammu and Kashmir,false,common abbreviation,ISO 3166-2:IN code IN-JK
+J & K,Jammu and Kashmir,false,common abbreviation,spaced form of J&K
+Kashmir,Jammu and Kashmir,false,short form,the Union Territory containing the Kashmir division; the answer states the mapping
+MH,Maharashtra,false,common abbreviation,ISO 3166-2:IN code IN-MH; widely used in Indian English
+Maha,Maharashtra,false,short form,common short form in Indian English
+KA,Karnataka,false,state code,ISO 3166-2:IN code IN-KA
+KL,Kerala,false,state code,ISO 3166-2:IN code IN-KL
+GJ,Gujarat,false,state code,ISO 3166-2:IN code IN-GJ
+RJ,Rajasthan,false,state code,ISO 3166-2:IN code IN-RJ
+Raj,Rajasthan,false,short form,common short form in Indian English
+PB,Punjab,false,state code,ISO 3166-2:IN code IN-PB
+HR,Haryana,false,state code,ISO 3166-2:IN code IN-HR
+BR,Bihar,false,state code,ISO 3166-2:IN code IN-BR
+JH,Jharkhand,false,state code,ISO 3166-2:IN code IN-JH
+CG,Chhattisgarh,false,state code,vehicle registration code CG; ISO 3166-2:IN code IN-CT
+OD,Odisha,false,state code,ISO 3166-2:IN code IN-OD (IN-OR before 2011)
+TS,Telangana,false,state code,former vehicle registration code TS; ISO 3166-2:IN code IN-TG
+TG,Telangana,false,state code,ISO 3166-2:IN code IN-TG
+DL,Delhi,false,state code,ISO 3166-2:IN code IN-DL
+NCT,Delhi,false,short form,National Capital Territory of Delhi
+NCT Delhi,Delhi,false,short form,National Capital Territory of Delhi
+Delhi NCT,Delhi,false,short form,National Capital Territory of Delhi
+New Delhi,Delhi,false,short form,the capital within the NCT of Delhi; the State-level row is Delhi
+A&N,Andaman and Nicobar Islands,false,common abbreviation,common short form
+A & N Islands,Andaman and Nicobar Islands,false,common abbreviation,common short form
+Andaman,Andaman and Nicobar Islands,false,short form,common short form
+Pondy,Puducherry,false,short form,colloquial short form of Pondicherry
+Bengal,West Bengal,false,short form,the Indian State; the answer states the mapping
+Telengana,Telangana,false,misspelling,one plausible match
+Jharkand,Jharkhand,false,misspelling,one plausible match
+Chhatisgarh,Chhattisgarh,false,misspelling,one plausible match (also in place_aliases.csv)
+Uttrakhand,Uttarakhand,false,misspelling,one plausible match
+Utrakhand,Uttarakhand,false,misspelling,one plausible match
+Uttar Pardesh,Uttar Pradesh,false,misspelling,one plausible match
+Madya Pradesh,Madhya Pradesh,false,misspelling,one plausible match
+Rajastan,Rajasthan,false,misspelling,one plausible match
+Gujrat,Gujarat,false,misspelling,one plausible match
+Karnatka,Karnataka,false,misspelling,one plausible match
+Meghalya,Meghalaya,false,misspelling,one plausible match
+Arunachal,Arunachal Pradesh,false,short form,one plausible match
+Andhra,Andhra Pradesh,false,short form,one plausible match
+Himanchal,Himachal Pradesh,false,misspelling,one plausible match
+Panjab,Punjab,false,misspelling,one plausible match
+Odissa,Odisha,false,misspelling,one plausible match
+Pradesh,Andhra Pradesh,true,ambiguous,"several States end in Pradesh: Andhra, Arunachal, Himachal, Madhya, Uttar; clarify (rule D6c)"
+Pradesh,Arunachal Pradesh,true,ambiguous,see the row above
+Pradesh,Himachal Pradesh,true,ambiguous,see the row above
+Pradesh,Madhya Pradesh,true,ambiguous,see the row above
+Pradesh,Uttar Pradesh,true,ambiguous,see the row above
+UK,Uttarakhand,true,ambiguous,vehicle registration code UK; also the United Kingdom; clarify (rule D6c)
+NCR,Delhi,true,ambiguous,"the National Capital Region spans Delhi and parts of Haryana, Uttar Pradesh and Rajasthan; clarify (rule D6c)"
+NCR,Haryana,true,ambiguous,see the row above
+NCR,Uttar Pradesh,true,ambiguous,see the row above
+NCR,Rajasthan,true,ambiguous,see the row above
+Delhi NCR,Delhi,true,ambiguous,see the NCR rows
+Delhi NCR,Haryana,true,ambiguous,see the NCR rows
+Delhi NCR,Uttar Pradesh,true,ambiguous,see the NCR rows
+Delhi NCR,Rajasthan,true,ambiguous,see the NCR rows

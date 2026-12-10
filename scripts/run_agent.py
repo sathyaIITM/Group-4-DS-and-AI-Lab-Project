@@ -16,11 +16,10 @@ import json
 import sys
 import traceback
 import uuid
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from analyst.agents.graph import invoke_graph
+from analyst.agents.graph import NodeFn, invoke_graph
 from analyst.agents.state import AnalystState, RunConfig
 
 
@@ -31,7 +30,7 @@ def run_one(
     conversation_id: str | None = None,
     config: RunConfig | None = None,
     meta: dict[str, str | None] | None = None,
-    nodes: dict[str, Callable[[AnalystState], dict[str, Any]]] | None = None,
+    nodes: dict[str, NodeFn] | None = None,
 ) -> AnalystState:
     """Run the agent on one question and return the final state."""
     state = AnalystState(

@@ -1,0 +1,84 @@
+{
+  "items": 140,
+  "scorer_rules": "v3",
+  "a_success_mean": 0.6821428571428572,
+  "b_success_mean": 0.8142857142857143,
+  "difference_b_minus_a": 0.13214285714285715,
+  "difference_ci95": [
+    0.06666666666666665,
+    0.2
+  ],
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0
+  },
+  "mcnemar": {
+    "only_a_succeeds": 8,
+    "only_b_succeeds": 22,
+    "p_value_exact": 0.016124801710247997
+  },
+  "items_better_in_b": [
+    "e2e-002",
+    "e2e-004",
+    "e2e-008",
+    "e2e-013",
+    "e2e-015",
+    "e2e-031",
+    "e2e-037",
+    "e2e-040",
+    "e2e-044",
+    "e2e-056",
+    "e2e-064",
+    "e2e-065",
+    "e2e-067",
+    "e2e-080",
+    "e2e-092",
+    "e2e-099",
+    "e2e-201",
+    "e2e-205",
+    "e2e-210",
+    "e2e-218",
+    "e2e-220",
+    "e2e-230",
+    "e2e-402",
+    "e2e-405",
+    "e2e-413",
+    "e2e-416",
+    "e2e-421",
+    "e2e-424",
+    "e2e-426",
+    "e2e-428",
+    "e2e-429",
+    "e2e-432",
+    "e2e-438"
+  ],
+  "items_worse_in_b": [
+    "e2e-021",
+    "e2e-069",
+    "e2e-071",
+    "e2e-088",
+    "e2e-090",
+    "e2e-203",
+    "e2e-208",
+    "e2e-209",
+    "e2e-211",
+    "e2e-217",
+    "e2e-228",
+    "e2e-419"
+  ],
+  "a": [
+    "outputs/predictions/m6_test140_v4_r1.jsonl",
+    "outputs/predictions/m6_test140_v4_r2.jsonl"
+  ],
+  "b": [
+    "outputs/predictions/m6f4_test_v5_r1.jsonl",
+    "outputs/predictions/m6f4_test_v5_r2.jsonl",
+    "outputs/predictions/m6f4_test_v5_r3.jsonl"
+  ],
+  "gold": [
+    "data/eval/e2e_test.v1.jsonl",
+    "data/eval/e2e_test_ext.v1.jsonl",
+    "data/eval/e2e_test_t1.v1.jsonl"
+  ],
+  "compared_at": "2026-12-10T07:52:11.426013+00:00"
+}

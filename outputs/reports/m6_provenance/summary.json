@@ -1,0 +1,463 @@
+{
+  "predictions": "outputs/predictions/m6f4_prov_demo_v5_r1.jsonl",
+  "items": [
+    {
+      "id": "prov-01",
+      "category": "aggregation",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 1,
+      "numbers_untraced": 0,
+      "flags_expected": {},
+      "flags_found": {},
+      "flags_ok": null,
+      "gap_named": null,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-02",
+      "category": "aggregation",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 1,
+      "numbers_untraced": 0,
+      "flags_expected": {},
+      "flags_found": {},
+      "flags_ok": null,
+      "gap_named": null,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-03",
+      "category": "aggregation",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 8,
+      "numbers_untraced": 0,
+      "flags_expected": {},
+      "flags_found": {},
+      "flags_ok": null,
+      "gap_named": null,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-04",
+      "category": "aggregation",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 5,
+      "numbers_untraced": 0,
+      "flags_expected": {},
+      "flags_found": {},
+      "flags_ok": null,
+      "gap_named": null,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-05",
+      "category": "aggregation",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 1,
+      "numbers_untraced": 0,
+      "flags_expected": {},
+      "flags_found": {},
+      "flags_ok": null,
+      "gap_named": null,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-06",
+      "category": "comparison_ranking",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 1,
+      "numbers_untraced": 0,
+      "flags_expected": {
+        "missing_in_source": 1
+      },
+      "flags_found": {
+        "missing_in_source": 1
+      },
+      "flags_ok": true,
+      "gap_named": false,
+      "comparison_rows": 37,
+      "gaps": []
+    },
+    {
+      "id": "prov-07",
+      "category": "comparison_ranking",
+      "run": true,
+      "expected_action": "answer",
+      "action": "failed",
+      "action_ok": false,
+      "report": false,
+      "report_expected": false,
+      "numbers_traced": 0,
+      "numbers_untraced": 0,
+      "flags_expected": {},
+      "flags_found": {},
+      "flags_ok": null,
+      "gap_named": null,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-08",
+      "category": "comparison_ranking",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 1,
+      "numbers_untraced": 0,
+      "flags_expected": {},
+      "flags_found": {},
+      "flags_ok": null,
+      "gap_named": null,
+      "comparison_rows": 2,
+      "gaps": []
+    },
+    {
+      "id": "prov-09",
+      "category": "comparison_ranking",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 1,
+      "numbers_untraced": 0,
+      "flags_expected": {},
+      "flags_found": {},
+      "flags_ok": null,
+      "gap_named": null,
+      "comparison_rows": 36,
+      "gaps": []
+    },
+    {
+      "id": "prov-10",
+      "category": "comparison_ranking",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 1,
+      "numbers_untraced": 0,
+      "flags_expected": {},
+      "flags_found": {},
+      "flags_ok": null,
+      "gap_named": null,
+      "comparison_rows": 36,
+      "gaps": []
+    },
+    {
+      "id": "prov-11",
+      "category": "missing_data",
+      "run": true,
+      "expected_action": "answer",
+      "action": "failed",
+      "action_ok": false,
+      "report": false,
+      "report_expected": false,
+      "numbers_traced": 0,
+      "numbers_untraced": 0,
+      "flags_expected": {},
+      "flags_found": {},
+      "flags_ok": null,
+      "gap_named": false,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-12",
+      "category": "missing_data",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 0,
+      "numbers_untraced": 0,
+      "flags_expected": {
+        "missing_in_source": 1
+      },
+      "flags_found": {
+        "missing_in_source": 1
+      },
+      "flags_ok": true,
+      "gap_named": null,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-13",
+      "category": "missing_data",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 0,
+      "numbers_untraced": 0,
+      "flags_expected": {
+        "missing_in_source": 1
+      },
+      "flags_found": {
+        "missing_in_source": 1
+      },
+      "flags_ok": true,
+      "gap_named": null,
+      "comparison_rows": 1,
+      "gaps": []
+    },
+    {
+      "id": "prov-14",
+      "category": "missing_data",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 0,
+      "numbers_untraced": 0,
+      "flags_expected": {
+        "missing_in_source": 4
+      },
+      "flags_found": {
+        "missing_in_source": 4
+      },
+      "flags_ok": true,
+      "gap_named": false,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-15",
+      "category": "missing_data",
+      "run": true,
+      "expected_action": "decline",
+      "action": "decline",
+      "action_ok": true,
+      "report": false,
+      "report_expected": false,
+      "numbers_traced": 0,
+      "numbers_untraced": 0,
+      "flags_expected": {},
+      "flags_found": {},
+      "flags_ok": null,
+      "gap_named": true,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-16",
+      "category": "quality_issue",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 1,
+      "numbers_untraced": 0,
+      "flags_expected": {
+        "low_sample_estimate": 1
+      },
+      "flags_found": {
+        "low_sample_estimate": 1
+      },
+      "flags_ok": true,
+      "gap_named": null,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-17",
+      "category": "quality_issue",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 0,
+      "numbers_untraced": 0,
+      "flags_expected": {
+        "suppressed": 1
+      },
+      "flags_found": {
+        "suppressed": 1
+      },
+      "flags_ok": true,
+      "gap_named": null,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-18",
+      "category": "quality_issue",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 1,
+      "numbers_untraced": 0,
+      "flags_expected": {
+        "low_sample_estimate": 1
+      },
+      "flags_found": {
+        "low_sample_estimate": 1
+      },
+      "flags_ok": true,
+      "gap_named": null,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-19",
+      "category": "quality_issue",
+      "run": true,
+      "expected_action": "answer",
+      "action": "failed",
+      "action_ok": false,
+      "report": false,
+      "report_expected": false,
+      "numbers_traced": 0,
+      "numbers_untraced": 0,
+      "flags_expected": {
+        "implausible": 2
+      },
+      "flags_found": {
+        "implausible": 0
+      },
+      "flags_ok": false,
+      "gap_named": null,
+      "comparison_rows": null,
+      "gaps": []
+    },
+    {
+      "id": "prov-20",
+      "category": "quality_issue",
+      "run": true,
+      "expected_action": "answer",
+      "action": "answer",
+      "action_ok": true,
+      "report": true,
+      "report_expected": true,
+      "numbers_traced": 1,
+      "numbers_untraced": 0,
+      "flags_expected": {
+        "implausible": 1
+      },
+      "flags_found": {
+        "implausible": 0
+      },
+      "flags_ok": false,
+      "gap_named": null,
+      "comparison_rows": 100,
+      "gaps": []
+    }
+  ],
+  "summary": {
+    "aggregation": {
+      "items": 5,
+      "run": 5,
+      "action_ok": 5,
+      "reports": 5,
+      "reports_expected": 5,
+      "numbers_traced": 16,
+      "numbers_total": 16,
+      "share_traced": 1.0,
+      "flags_ok": "0/0",
+      "gaps_named": "0/0"
+    },
+    "overall": {
+      "items": 20,
+      "run": 20,
+      "action_ok": 17,
+      "reports": 16,
+      "reports_expected": 16,
+      "numbers_traced": 23,
+      "numbers_total": 23,
+      "share_traced": 1.0,
+      "flags_ok": "7/9",
+      "gaps_named": "1/4"
+    },
+    "comparison_ranking": {
+      "items": 5,
+      "run": 5,
+      "action_ok": 4,
+      "reports": 4,
+      "reports_expected": 4,
+      "numbers_traced": 4,
+      "numbers_total": 4,
+      "share_traced": 1.0,
+      "flags_ok": "1/1",
+      "gaps_named": "0/1"
+    },
+    "missing_data": {
+      "items": 5,
+      "run": 5,
+      "action_ok": 4,
+      "reports": 3,
+      "reports_expected": 3,
+      "numbers_traced": 0,
+      "numbers_total": 0,
+      "share_traced": null,
+      "flags_ok": "3/3",
+      "gaps_named": "1/3"
+    },
+    "quality_issue": {
+      "items": 5,
+      "run": 5,
+      "action_ok": 4,
+      "reports": 4,
+      "reports_expected": 4,
+      "numbers_traced": 3,
+      "numbers_total": 3,
+      "share_traced": 1.0,
+      "flags_ok": "3/5",
+      "gaps_named": "0/0"
+    }
+  }
+}
