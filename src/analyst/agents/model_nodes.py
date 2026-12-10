@@ -129,6 +129,28 @@ def _lines(state: AnalystState) -> list[str]:
     ]
 
 
+DECLINE_RECHECK_CALLS = 4  # calls left after the recheck: SQL, a repair, narration, margin
+
+
+def recheck_decline(state: AnalystState, result: Any, counters: Counters, llm: Any) -> bool:
+    """Whether a "no table fits" decline is asked once more with more thinking (M6 O4 fix).
+
+    Only for a decline with no table and no pointer to another table, on a question the router
+    placed in a data domain, with room in the call budget. In the development runs such declines
+    covered answerable questions (a State asked of the IMD sub-division table; cotton in bales),
+    and they lower abstention precision (objective O4)."""
+    domain = state.routing.final_domain if state.routing else None
+    budget = getattr(llm, "max_llm_calls", None)
+    return (
+        result.action == "decline"
+        and result.dataset_id == "none_fit"
+        and not result.catalogue_dataset_id
+        and domain not in {None, "other"}
+        and budget is not None
+        and counters.llm_calls + DECLINE_RECHECK_CALLS <= budget
+    )
+
+
 def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
     """Return the model-backed graph nodes built on the given dependencies."""
     llm = deps.llm
@@ -176,14 +198,31 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
         """Extract the query intent from the question."""
 
         async def body(counters: Counters) -> dict[str, Any]:
-            """Call intent extraction with the retrieved context and history."""
+            """Call intent extraction with the retrieved context and history; a decline with no
+            table for a data question is asked once more with more thinking (M6 O4 fix)."""
             result, record = await intent.aextract_intent(
                 state.question, state.retrieved, state.prior_plan, llm, counters, state.history
             )
+            records = [record]
+            rechecked = False
+            if recheck_decline(state, result, counters, llm):
+                result, second = await intent.aextract_intent(
+                    state.question,
+                    state.retrieved,
+                    state.prior_plan,
+                    llm,
+                    counters,
+                    state.history,
+                    regenerate=True,
+                )
+                records.append(second)
+                rechecked = True
             return {
                 "intent": result,
-                "llm_records": [record],
-                "events": stage_event(state, "extract_query_intent", action=result.action),
+                "llm_records": records,
+                "events": stage_event(
+                    state, "extract_query_intent", action=result.action, rechecked=rechecked
+                ),
             }
 
         return await _run(state, "extract_query_intent", body)

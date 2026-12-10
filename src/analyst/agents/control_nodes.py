@@ -242,6 +242,23 @@ _SEARCH = re.compile(
 )
 
 
+# "Do you have anything on road accidents?": a question whether data exists on a topic, with no
+# period named, is a search (rule E2), whatever the decision model labelled it (M6 O4 fix: the
+# development runs declined such questions as not covered, 4 of 4 runs).
+_EXISTS = re.compile(
+    r"^\s*(?:do you have|have you got|is there|are there)\b.{0,40}?"
+    r"\b(?:any|anything|data|datasets?|statistics|figures|information|tables?)\b"
+)
+_YEAR = re.compile(r"\b(?:18|19|20)\d{2}\b")
+
+
+def asks_which_data_exists(question: str) -> bool:
+    """True for "Do you have anything on road accidents?" or "Is there any data on literacy?";
+    false when a year is named ("Is there data on rainfall in Kerala in 2010?" asks for figures)."""
+    text = question.casefold()
+    return bool(_EXISTS.search(text)) and not _YEAR.search(text)
+
+
 def asks_about_a_table(question: str) -> bool:
     """True for "What does the PLFS table cover?" or "In what unit are mandi prices
     reported?"; false for "Is there data on rainfall?" (a search, rule E2)."""
@@ -265,7 +282,9 @@ def resolve_routing_decision(state: AnalystState) -> dict[str, Any]:
     probability = max(routing.tool.probabilities.values(), default=0.0)
     shortcut, min_score = limits.shortcut_threshold, limits.candidate_min_score
     branch = routing.branch
-    if tool == "decline_not_covered":
+    if tool in {"decline_not_covered", "run_sql"} and asks_which_data_exists(state.question):
+        tool, branch = "search_catalog", "search"
+    elif tool == "decline_not_covered":
         has_candidate = min_score is not None and any(
             float(c.get("score", 0)) >= min_score for c in state.catalogue_candidates
         )

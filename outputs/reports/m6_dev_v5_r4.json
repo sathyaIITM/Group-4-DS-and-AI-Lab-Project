@@ -1,0 +1,469 @@
+{
+  "repeats": 1,
+  "runs": [
+    {
+      "path": "outputs/predictions/m6_dev_v5_r4.jsonl",
+      "n": 132,
+      "success_rate": 0.8863636363636364,
+      "success_ci95": [
+        0.8257575757575758,
+        0.9393939393939394
+      ],
+      "execution_accuracy": 0.8214285714285714,
+      "abstention_precision": 0.8461538461538461,
+      "abstention_recall": 0.9428571428571428,
+      "wrong_answer_rate": 0.05063291139240506,
+      "outcome_counts": {
+        "answered": 79,
+        "clarifying": 25,
+        "failed": 2,
+        "declined": 11,
+        "described": 7,
+        "searched": 5,
+        "out_of_scope": 1,
+        "abstained": 2
+      },
+      "failure_rate": 0.015151515151515152,
+      "failure_causes": {
+        "backend_error": 1,
+        "result_check_failed": 1
+      },
+      "latency_ms": {
+        "p50": 7850.0,
+        "p95": 28072.1,
+        "max": 215953.0
+      },
+      "first_event_ms": {
+        "p50": 54.0,
+        "p95": 60.9,
+        "max": 123.0
+      },
+      "calls_per_answered": 4.708860759493671,
+      "tokens_in": 5329320,
+      "tokens_out": 73454,
+      "cost_usd_est": 1.72894223,
+      "cost_per_answered_usd_est": 0.021885344683544302,
+      "sql_repairs": 0,
+      "sql_attempts": 266,
+      "narration_retries": 1,
+      "widened_searches": 0,
+      "sql_repairs_per_run": 0.0,
+      "narration_retries_per_run": 0.007575757575757576,
+      "widened_searches_per_run": 0.0,
+      "review_cases": [
+        {
+          "id": "e2e-007",
+          "expected": "clarify",
+          "outcome": "clarifying",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": true,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": false,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-028",
+          "expected": "answer",
+          "outcome": "failed",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": false,
+          "v3": {
+            "action": false,
+            "interpretation": false,
+            "values": false,
+            "completeness": false,
+            "unit": false,
+            "period": false,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-036",
+          "expected": "answer",
+          "outcome": "clarifying",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": false,
+          "v3": {
+            "action": false,
+            "interpretation": true,
+            "values": false,
+            "completeness": false,
+            "unit": false,
+            "period": true,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-042",
+          "expected": "answer",
+          "outcome": "answered",
+          "values_match": true,
+          "narration_match": false,
+          "entity_match": true,
+          "v3": {
+            "action": true,
+            "interpretation": false,
+            "values": false,
+            "completeness": false,
+            "unit": true,
+            "period": true,
+            "evidence": true,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-110",
+          "expected": "clarify",
+          "outcome": "clarifying",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": true,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": false,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-113",
+          "expected": "clarify",
+          "outcome": "declined",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": false,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-307",
+          "expected": "answer",
+          "outcome": "abstained",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": false,
+          "v3": {
+            "action": false,
+            "interpretation": true,
+            "values": false,
+            "completeness": false,
+            "unit": false,
+            "period": false,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-327",
+          "expected": "search",
+          "outcome": "declined",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": false,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": null,
+            "content": true
+          }
+        },
+        {
+          "id": "e2e-514",
+          "expected": "clarify",
+          "outcome": "answered",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": false,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-518",
+          "expected": "answer",
+          "outcome": "abstained",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": false,
+          "v3": {
+            "action": false,
+            "interpretation": true,
+            "values": false,
+            "completeness": false,
+            "unit": false,
+            "period": false,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-525",
+          "expected": "clarify",
+          "outcome": "answered",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": false,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-531",
+          "expected": "answer",
+          "outcome": "declined",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": false,
+          "v3": {
+            "action": false,
+            "interpretation": false,
+            "values": false,
+            "completeness": false,
+            "unit": true,
+            "period": false,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-535",
+          "expected": "answer",
+          "outcome": "failed",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": true,
+          "v3": {
+            "action": false,
+            "interpretation": false,
+            "values": false,
+            "completeness": false,
+            "unit": false,
+            "period": false,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-536",
+          "expected": "answer",
+          "outcome": "clarifying",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": true,
+          "v3": {
+            "action": false,
+            "interpretation": true,
+            "values": false,
+            "completeness": false,
+            "unit": false,
+            "period": false,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-538",
+          "expected": "answer",
+          "outcome": "answered",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": true,
+            "interpretation": true,
+            "values": true,
+            "completeness": true,
+            "unit": false,
+            "period": true,
+            "evidence": true,
+            "clarify_slot": null,
+            "content": null
+          }
+        }
+      ],
+      "error_categories": {
+        "n": 132,
+        "counts": {
+          "correct": 117,
+          "incorrect_answer": 4,
+          "unnecessary_decline": 2,
+          "unnecessary_clarification": 2,
+          "abstained": 2,
+          "wrong_clarification": 2,
+          "missed_decline": 0,
+          "wrong_route": 1,
+          "system_failure": 2
+        },
+        "shares": {
+          "correct": 0.8863636363636364,
+          "incorrect_answer": 0.030303030303030304,
+          "unnecessary_decline": 0.015151515151515152,
+          "unnecessary_clarification": 0.015151515151515152,
+          "abstained": 0.015151515151515152,
+          "wrong_clarification": 0.015151515151515152,
+          "missed_decline": 0.0,
+          "wrong_route": 0.007575757575757576,
+          "system_failure": 0.015151515151515152
+        },
+        "ids": {
+          "incorrect_answer": [
+            "e2e-042",
+            "e2e-514",
+            "e2e-525",
+            "e2e-538"
+          ],
+          "unnecessary_decline": [
+            "e2e-113",
+            "e2e-531"
+          ],
+          "unnecessary_clarification": [
+            "e2e-036",
+            "e2e-536"
+          ],
+          "abstained": [
+            "e2e-307",
+            "e2e-518"
+          ],
+          "wrong_clarification": [
+            "e2e-007",
+            "e2e-110"
+          ],
+          "missed_decline": [],
+          "wrong_route": [
+            "e2e-327"
+          ],
+          "system_failure": [
+            "e2e-028",
+            "e2e-535"
+          ]
+        },
+        "released_answers": 79,
+        "released_correct": 75,
+        "released_precision": 0.9493670886075949,
+        "not_answered": 39,
+        "not_answered_correctly": 33
+      },
+      "checks_v3": {
+        "action": {
+          "n": 132,
+          "pass_rate": 0.9166666666666666
+        },
+        "interpretation": {
+          "n": 84,
+          "pass_rate": 0.9523809523809523
+        },
+        "values": {
+          "n": 84,
+          "pass_rate": 0.9047619047619048
+        },
+        "completeness": {
+          "n": 78,
+          "pass_rate": 0.8974358974358975
+        },
+        "unit": {
+          "n": 73,
+          "pass_rate": 0.9041095890410958
+        },
+        "period": {
+          "n": 78,
+          "pass_rate": 0.9230769230769231
+        },
+        "evidence": {
+          "n": 84,
+          "pass_rate": 0.9166666666666666
+        },
+        "clarify_slot": {
+          "n": 23,
+          "pass_rate": 0.9130434782608695
+        },
+        "content": {
+          "n": 13,
+          "pass_rate": 1.0
+        }
+      }
+    }
+  ],
+  "success_rate_mean": 0.8863636363636364,
+  "success_rate_min": 0.8863636363636364,
+  "success_rate_max": 0.8863636363636364,
+  "success_rate_range": 0.0,
+  "items_compared": 132,
+  "items_changed_correctness": [],
+  "run_to_run_instability": 0.0,
+  "error_categories_mean": {
+    "correct": 117.0,
+    "incorrect_answer": 4.0,
+    "unnecessary_decline": 2.0,
+    "unnecessary_clarification": 2.0,
+    "abstained": 2.0,
+    "wrong_clarification": 2.0,
+    "missed_decline": 0.0,
+    "wrong_route": 1.0,
+    "system_failure": 2.0
+  },
+  "scorer_rules": "v3",
+  "gold": [
+    "data/eval/e2e_dev.v1.jsonl",
+    "data/eval/e2e_dev_extra.v1.jsonl",
+    "data/eval/e2e_dev_m5.v1.jsonl",
+    "data/eval/e2e_dev_m6.v1.jsonl"
+  ],
+  "experiment": null,
+  "scored_at": "2026-12-09T06:45:47.511760+00:00"
+}

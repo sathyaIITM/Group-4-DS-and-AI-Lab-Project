@@ -1,0 +1,26 @@
+[
+  {
+    "run": "m6_test_v5_r1.jsonl",
+    "released_answers": 85,
+    "charts_recomputed_without_plan": 0,
+    "appropriate": 85,
+    "share_appropriate": 1.0,
+    "inappropriate": []
+  },
+  {
+    "run": "m6_test_v5_r2.jsonl",
+    "released_answers": 84,
+    "charts_recomputed_without_plan": 0,
+    "appropriate": 84,
+    "share_appropriate": 1.0,
+    "inappropriate": []
+  },
+  {
+    "run": "m6_test_v5_r3.jsonl",
+    "released_answers": 75,
+    "charts_recomputed_without_plan": 0,
+    "appropriate": 75,
+    "share_appropriate": 1.0,
+    "inappropriate": []
+  }
+]
