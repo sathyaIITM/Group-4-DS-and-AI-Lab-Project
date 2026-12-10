@@ -68,8 +68,9 @@ Part B.
   hardware; 27 runs, 19.3 T4-hours), Kev matches or exceeds Laya on both decisions and holds its
   accuracy on a table withheld from training (14 of 15), where Laya drops (13 to 10).
 - **Hard cases.** On 80 hard messages (`stress_v1`: Hindi, Hinglish, typos, unfamiliar measures) Kev
-  scores 0.838 against Jev's 0.925 and its calibration degrades (ECE 0.117). [FILL: result of the
-  recalibration on the Milestone 6 calibration split, if run.]
+  scores 0.838 against Jev's 0.925 and its calibration degrades (ECE 0.117). The recalibration
+  on a calibration split with such messages (the planned v6 procedure) was not carried out in
+  Milestone 6; hard cases remain a known weakness (Section 9).
 
 ### 6.4 Prompt optimisation (GEPA)
 

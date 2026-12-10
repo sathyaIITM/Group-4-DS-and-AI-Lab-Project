@@ -363,7 +363,53 @@ The protocol, including the selection rule that must be fixed before any run, is
 
 ## 5. Evaluation summary
 
-*(T3)*
+The full analysis is in the final report (Section 7) and the Milestone 5 report; this section
+lists what is measured, how to reproduce it and where the outputs are.
+
+**Sets** (`data/eval/`, one JSON object per item; rule sheet and field definitions in
+`data/eval/README.md`): development items `e2e_dev*.jsonl` (132, used to develop and check fixes);
+test items `e2e_test.v1`, `e2e_test_ext.v1`, `e2e_test_t1.v1` (140, validated, used only on frozen
+versions); held-out items `e2e_heldout_m6_t3.v1` (39, written after the Milestone 6 fixes, sealed
+before `m6-freeze-4`); provenance demonstration `provenance_demo.v1` (20); guardrails
+`guardrails_v1` (20); decision-model sets in `data/splits/` and `data/labels/`.
+
+**Commands** (live runs call Gemini on Vertex AI and spend credit; `--yes` confirms; Kev served
+locally with `scripts/serve_kev.sh models/checkpoints/ep3_s2` and `KEV_BASE_URL=http://127.0.0.1:8009`):
+
+```bash
+# One run of a version on the test set (one worker, as in the reported runs)
+PYTHONPATH=src:. python -m analyst.evaluation.e2e_eval run --live --yes --workers 1 --version v5 \
+  --experiment m6f4_test_v5_r1 --member T3 \
+  --set data/eval/e2e_test.v1.jsonl data/eval/e2e_test_ext.v1.jsonl data/eval/e2e_test_t1.v1.jsonl \
+  --out outputs/predictions/m6f4_test_v5_r1.jsonl
+# Score runs (scorer v3, validated gold): success, interval, error categories, costs
+PYTHONPATH=src:. python -m analyst.evaluation.e2e_eval score --scorer v3 \
+  --predictions outputs/predictions/m6f4_test_v5_r*.jsonl --gold <the three test sets> \
+  --out outputs/reports/m6_test/m6f4_test_v5_scorer_v3.json
+# Paired comparison of two versions on the same items (McNemar)
+PYTHONPATH=src:. python -m analyst.evaluation.e2e_eval compare --scorer v3 --a <runs A> --b <runs B> \
+  --gold <sets> --out outputs/reports/m6_test/<name>.json
+# Claim support (O2), chart appropriateness (O8), badge calibration (O3), error categories
+python scripts/m6_claim_support.py --runs <runs> --out outputs/reports/m6_test/<name>
+python scripts/m6_chart_check.py --runs <runs> --out outputs/reports/m6_test/<name>
+python scripts/m6_fit_badge.py evaluate --runs <runs> --gold <sets> --out outputs/reports/m6_test/<name>
+python scripts/m6_error_categories.py --prefix <prefix> --versions v5
+# Human rating sheet and its scoring (two raters, kappa)
+python scripts/m6_rating.py make --run outputs/predictions/m6f4_test_v5_r1.jsonl --n 50
+python scripts/m6_rating.py score
+# Deployed application: latency (O5) and guardrails
+python scripts/m6_latency.py --base https://35.200.220.121.sslip.io --n 20 --yes
+python scripts/m6_guardrails.py
+```
+
+**Key results.** Milestone 5 (140 test items, scorer v3): success 0.650 (v2), 0.700 (v3), 0.682
+(v4); Kev-0.8B `ep3_s2` on the domain decision 0.975 with ECE 0.024 on 198 human-labelled messages
+(Jev 0.970). Milestone 6 (`m6-freeze-4`, three runs): success 0.814 on the 140 test items (v3 0.690, v4 0.682;
+McNemar p = 0.0009 and 0.016), 0.829 on the 39 held-out items; abstention precision 0.847
+(held-out 0.884); badge ECE 0.067 (held-out 0.033). Deployed application: first streamed
+event p95 0.97 s, turn p95 10.7 s, USD 0.012 per question; guardrails 20 of 20, write statements
+10 of 10, no false positive on 452 evaluation questions. Outputs: `outputs/reports/m5_test/`,
+`outputs/reports/m6_test/`, `outputs/reports/m6_latency/`, `outputs/reports/m6_guardrails/`.
 
 ---
 

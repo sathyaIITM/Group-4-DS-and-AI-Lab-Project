@@ -33,9 +33,10 @@ the execution record: source and version, indicator, place and period, filters a
 the query and its result, the comparison set for rankings, quality flags and missing data, and
 the trace of every number. On a frozen test set of 140 questions, end-to-end success rose from
 0.650 (Milestone 4 design with Milestone 5 fixes) to 0.700 (prompt-optimised version) and
-[FILL: v5 mean of three runs, interval] for the final version, with incorrect answers, unnecessary
-declines and unnecessary clarifications reported separately ([FILL: counts]). The system is
-deployed as a web application and a REST API [FILL: URL].
+0.814 for the final version (mean of three runs; 0.829 on 39 held-out items), significantly above
+both earlier versions, with incorrect answers, unnecessary declines and unnecessary clarifications
+reported separately (11.3, 2.7 and 4.0 a run). The system is
+deployed as a web application and a REST API at https://35.200.220.121.sslip.io.
 
 ---
 

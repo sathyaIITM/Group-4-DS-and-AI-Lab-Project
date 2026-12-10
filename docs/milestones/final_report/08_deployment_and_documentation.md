@@ -2,10 +2,13 @@
 
 ### 8.1 What is deployed and where
 
-The agent is deployed at **https://35.200.220.121.sslip.io** from the code-freeze tag `m6-freeze-2`
-(commit `cc2133c`), agent version v5, in live mode. `GET /api/status` reports the deployed commit,
-the agent version and mode, the data version (14 tables, contract 1.1) and the request counts, so
-that any answer shown in a demonstration can be traced to the submitted code.
+The agent is deployed at **https://35.200.220.121.sslip.io** from the final code-freeze tag
+`m6-freeze-4` (commit `188f864`), agent version v5, in live mode, with the routing variant
+`jev_routing`: the VM has no GPU, so Kev, which takes the domain decision in the evaluated
+configuration, is not hosted and Jev takes both routing decisions (Section 8.4). `GET /api/status`
+reports the deployed commit, the agent version, variant and mode, the data version (14 tables,
+contract 1.1), the retrieval mode and the request counts, so that any answer shown in a
+demonstration can be traced to the submitted code.
 
 | Component | Where it runs | Role |
 | --- | --- | --- |
@@ -88,7 +91,7 @@ calls so that the server handles concurrent users without blocking.
 | No GPU on the VM or locally | Kev was fine-tuned on free Colab and Kaggle T4 GPUs; it is served on an Apple-silicon Mac for the evaluation runs; the deployed agent uses Jev for the decisions |
 | USD 300 cloud credit for the whole project | Cost guards in code (call budget, output-token caps per purpose, thinking levels per purpose), estimates before each paid run, a daily cap on the public site; spend recorded per run (about USD 0.02 per answered question) |
 | Vertex AI shared quota and variable latency | Single-worker evaluation runs, retries with back-off on transient errors, a run deadline that ends a turn with an abstention instead of hanging |
-| Frozen code for the final measurements | Code freeze tag `m6-freeze` (7d48bad), then `m6-freeze-2` (cc2133c: asynchronous model calls, behaviour checked by a stub comparison of 172 final states and a live development run); after it only documentation and deployment configuration changed |
+| Frozen code for the final measurements | Code freeze tags `m6-freeze` (7d48bad), `m6-freeze-2` (cc2133c: asynchronous model calls, behaviour checked by a stub comparison of 172 final states and a live development run), `m6-freeze-3` (307dd81: off-topic reply text; retrieval model in the image) and `m6-freeze-4` (188f864: abstention-precision fixes, Section 7.4), on which the final runs were made |
 
 ### 8.5 Documentation
 
@@ -102,11 +105,13 @@ calls so that the server handles concurrent users without blocking.
 | `deployment/README.md` | Local and cloud set-up, environment variables, CI/CD, operation |
 | `docs/LICENSES.md` | Data and model licences |
 
-**Known issues.** (1) The off-topic reply suggests the example question "Unemployment rate in
-Kerala in 2022-23", which the agent declines because the PLFS table ends in June 2022; the text is
-in `src/analyst/agents/templates.py` and was left unchanged after the code freeze. (2) Catalogue
-retrieval falls back silently to lexical matching when the embedding model cannot be loaded; on the
-VM this happened until 12:20 IST on 9 December, when the model's first download had failed, and
-measurements from that period are not reported. (3) The first question after the API restarts loads
-the retrieval model and index (about 48 s) and can reach the run deadline; a warm-up at start-up
-[FILL: merged in commit ... / remains open].
+**Issues found in the deployment and fixed.** (1) The off-topic reply suggested the example
+question "Unemployment rate in Kerala in 2022-23", which the agent declines because the PLFS table
+ends in June 2022; it now suggests 2021-22 (`709498d`, in `m6-freeze-3`). (2) Catalogue retrieval
+fell back silently to lexical matching when the embedding model could not be loaded; on the VM this
+happened until 12:20 IST on 9 December, when the model's first download had failed, and
+measurements from that period are not reported. The model is now part of the API image at its
+pinned revision and is loaded offline (`307dd81`), and `/api/status` reports the retrieval mode.
+(3) The first question after the API restarted loaded the retrieval model and index (about 48 s)
+and reached the run deadline; the API now loads them before it accepts requests (`8a04533`), and
+the first question after a restart was answered in 10 s.

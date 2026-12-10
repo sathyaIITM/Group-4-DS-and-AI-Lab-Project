@@ -29,7 +29,7 @@ text must be written (query intent, SQL, narration, clarifying questions).
 ## Status
 
 Milestone 6 (deployment and documentation, final report) is submitted on 10 December 2026. The
-agent is deployed at https://35.200.220.121.sslip.io from the code-freeze tag `m6-freeze-3`.
+agent is deployed at https://35.200.220.121.sslip.io from the code-freeze tag `m6-freeze-4`.
 
 | Area | State |
 | --- | --- |
@@ -45,7 +45,7 @@ agent is deployed at https://35.200.220.121.sslip.io from the code-freeze tag `m
 ## Quick start
 
 **Live demonstration:** https://35.200.220.121.sslip.io (agent v5 at the code-freeze tag
-`m6-freeze-3`; `GET /api/status` shows the deployed commit). Demonstration video: [FILL: link].
+`m6-freeze-4`; `GET /api/status` shows the deployed commit). Demonstration video: link to be added.
 
 Run it locally in five commands (Python 3.12 or 3.13; stub mode makes no model call and costs
 nothing):
@@ -168,6 +168,23 @@ Sources, units and quirks of each table: [docs/specs/candidate_tables.md](docs/s
 | `stress_v1` ([data/labels/stress_v1/](data/labels/stress_v1/)) | 80 ambiguous, code-mixed and unfamiliar messages | Calibration of the domain decision on hard cases |
 
 ## Results
+
+**Milestone 6, final version** (v5 at `m6-freeze-4`; scorer v3; three runs each;
+[final report, Section 7](docs/milestones/Final_Project_Report.md);
+[outputs/reports/m6_test/](outputs/reports/m6_test/)):
+
+| Measure | v3 | v4 | v5 (final) | Target |
+| --- | --- | --- | --- | --- |
+| End-to-end success, 140 test items | 0.690 | 0.682 | **0.814** | - |
+| End-to-end success, 39 held-out items | - | - | **0.829** | - |
+| Abstention precision (O4) | 0.683 | 0.690 | **0.847** (two of three runs at least 0.85) | 0.85 |
+| Confidence badge ECE (O3), test / held-out | - | - | 0.067 / 0.033 | 0.10 |
+| Claim support, chart appropriateness (rule checks) | - | - | 1.000 / 1.000 | 0.95 / 0.90 |
+| Deployed latency: first event p95, turn p95 | - | - | 0.97 s, 10.7 s | 1.5 s, 20 s |
+
+- v5 against v4: +0.132 (McNemar p = 0.016); against v3: +0.124 (p = 0.0009).
+- Remaining errors per run: 11.3 incorrect answers, 4.0 unnecessary clarifications, 3.3 missed
+  declines, 2.7 unnecessary declines, 3.0 system failures, no abstention.
 
 Milestone 5 results ([Milestone 5 report](docs/milestones/Milestone5_Report.md)). All figures
 come from committed files under [outputs/](outputs/); costs are estimates from token counts.
