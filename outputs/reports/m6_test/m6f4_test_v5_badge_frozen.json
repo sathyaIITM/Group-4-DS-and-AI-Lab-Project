@@ -1,0 +1,30 @@
+{
+  "runs": [
+    "outputs/predictions/m6f4_test_v5_r1.jsonl",
+    "outputs/predictions/m6f4_test_v5_r2.jsonl",
+    "outputs/predictions/m6f4_test_v5_r3.jsonl"
+  ],
+  "released_answers": 260,
+  "per_badge": {
+    "verified": {
+      "answers": 54,
+      "successes": 42,
+      "success_rate": 0.7777777777777778,
+      "probability": 0.9843
+    },
+    "verified_with_caveats": {
+      "answers": 203,
+      "successes": 184,
+      "success_rate": 0.9064039408866995,
+      "probability": 0.9283
+    },
+    "not_verified": {
+      "answers": 3,
+      "successes": 0,
+      "success_rate": 0.0,
+      "probability": 0.6144
+    }
+  },
+  "ece": 0.06707807692307692,
+  "brier": 0.11572297388461537
+}

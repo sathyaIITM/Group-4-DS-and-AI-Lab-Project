@@ -1,0 +1,831 @@
+{
+  "repeats": 3,
+  "runs": [
+    {
+      "path": "outputs/predictions/m6f4_heldout_t3_v5_r1.jsonl",
+      "n": 39,
+      "success_rate": 0.8461538461538461,
+      "success_ci95": [
+        0.717948717948718,
+        0.9487179487179487
+      ],
+      "execution_accuracy": 0.84,
+      "abstention_precision": 0.9090909090909091,
+      "abstention_recall": 0.9090909090909091,
+      "wrong_answer_rate": 0.043478260869565216,
+      "outcome_counts": {
+        "answered": 23,
+        "failed": 2,
+        "clarifying": 8,
+        "declined": 3,
+        "described": 2,
+        "searched": 1
+      },
+      "failure_rate": 0.05128205128205128,
+      "failure_causes": {
+        "result_check_failed": 1,
+        "backend_error": 1
+      },
+      "latency_ms": {
+        "p50": 7079.0,
+        "p95": 14033.3,
+        "max": 34427.0
+      },
+      "first_event_ms": {
+        "p50": 55.0,
+        "p95": 63.9,
+        "max": 214.0
+      },
+      "calls_per_answered": 4.608695652173913,
+      "tokens_in": 1594115,
+      "tokens_out": 23815,
+      "cost_usd_est": 0.539269,
+      "cost_per_answered_usd_est": 0.023446478260869565,
+      "sql_repairs": 0,
+      "sql_attempts": 81,
+      "narration_retries": 0,
+      "widened_searches": 0,
+      "sql_repairs_per_run": 0.0,
+      "narration_retries_per_run": 0.0,
+      "widened_searches_per_run": 0.0,
+      "review_cases": [
+        {
+          "id": "e2e-704",
+          "expected": "answer",
+          "outcome": "failed",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": false,
+          "v3": {
+            "action": false,
+            "interpretation": false,
+            "values": false,
+            "completeness": false,
+            "unit": false,
+            "period": false,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-715",
+          "expected": "answer",
+          "outcome": "clarifying",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": false,
+          "v3": {
+            "action": false,
+            "interpretation": false,
+            "values": false,
+            "completeness": false,
+            "unit": false,
+            "period": false,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-720",
+          "expected": "answer",
+          "outcome": "answered",
+          "values_match": false,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": true,
+            "interpretation": false,
+            "values": false,
+            "completeness": true,
+            "unit": true,
+            "period": true,
+            "evidence": true,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-726",
+          "expected": "clarify",
+          "outcome": "clarifying",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": true,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": false,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-731",
+          "expected": "clarify",
+          "outcome": "failed",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": false,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-735",
+          "expected": "decline",
+          "outcome": "clarifying",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": false,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": null,
+            "content": null
+          }
+        }
+      ],
+      "error_categories": {
+        "n": 39,
+        "counts": {
+          "correct": 33,
+          "incorrect_answer": 1,
+          "unnecessary_decline": 0,
+          "unnecessary_clarification": 1,
+          "abstained": 0,
+          "wrong_clarification": 1,
+          "missed_decline": 1,
+          "wrong_route": 0,
+          "system_failure": 2
+        },
+        "shares": {
+          "correct": 0.8461538461538461,
+          "incorrect_answer": 0.02564102564102564,
+          "unnecessary_decline": 0.0,
+          "unnecessary_clarification": 0.02564102564102564,
+          "abstained": 0.0,
+          "wrong_clarification": 0.02564102564102564,
+          "missed_decline": 0.02564102564102564,
+          "wrong_route": 0.0,
+          "system_failure": 0.05128205128205128
+        },
+        "ids": {
+          "incorrect_answer": [
+            "e2e-720"
+          ],
+          "unnecessary_decline": [],
+          "unnecessary_clarification": [
+            "e2e-715"
+          ],
+          "abstained": [],
+          "wrong_clarification": [
+            "e2e-726"
+          ],
+          "missed_decline": [
+            "e2e-735"
+          ],
+          "wrong_route": [],
+          "system_failure": [
+            "e2e-704",
+            "e2e-731"
+          ]
+        },
+        "released_answers": 23,
+        "released_correct": 22,
+        "released_precision": 0.9565217391304348,
+        "not_answered": 11,
+        "not_answered_correctly": 10
+      },
+      "checks_v3": {
+        "action": {
+          "n": 39,
+          "pass_rate": 0.8974358974358975
+        },
+        "interpretation": {
+          "n": 25,
+          "pass_rate": 0.88
+        },
+        "values": {
+          "n": 25,
+          "pass_rate": 0.88
+        },
+        "completeness": {
+          "n": 24,
+          "pass_rate": 0.9166666666666666
+        },
+        "unit": {
+          "n": 22,
+          "pass_rate": 0.9090909090909091
+        },
+        "period": {
+          "n": 24,
+          "pass_rate": 0.9166666666666666
+        },
+        "evidence": {
+          "n": 25,
+          "pass_rate": 0.92
+        },
+        "clarify_slot": {
+          "n": 6,
+          "pass_rate": 0.8333333333333334
+        },
+        "content": {
+          "n": 3,
+          "pass_rate": 1.0
+        }
+      }
+    },
+    {
+      "path": "outputs/predictions/m6f4_heldout_t3_v5_r2.jsonl",
+      "n": 39,
+      "success_rate": 0.8461538461538461,
+      "success_ci95": [
+        0.717948717948718,
+        0.9487179487179487
+      ],
+      "execution_accuracy": 0.8,
+      "abstention_precision": 0.9090909090909091,
+      "abstention_recall": 0.9090909090909091,
+      "wrong_answer_rate": 0.08695652173913043,
+      "outcome_counts": {
+        "answered": 23,
+        "failed": 2,
+        "clarifying": 7,
+        "declined": 4,
+        "described": 2,
+        "searched": 1
+      },
+      "failure_rate": 0.05128205128205128,
+      "failure_causes": {
+        "result_check_failed": 1,
+        "backend_error": 1
+      },
+      "latency_ms": {
+        "p50": 9975.0,
+        "p95": 37879.0,
+        "max": 57597.0
+      },
+      "first_event_ms": {
+        "p50": 55.0,
+        "p95": 57.0,
+        "max": 234.0
+      },
+      "calls_per_answered": 4.6521739130434785,
+      "tokens_in": 1624671,
+      "tokens_out": 23663,
+      "cost_usd_est": 0.52312807,
+      "cost_per_answered_usd_est": 0.022744698695652172,
+      "sql_repairs": 0,
+      "sql_attempts": 81,
+      "narration_retries": 0,
+      "widened_searches": 0,
+      "sql_repairs_per_run": 0.0,
+      "narration_retries_per_run": 0.0,
+      "widened_searches_per_run": 0.0,
+      "review_cases": [
+        {
+          "id": "e2e-704",
+          "expected": "answer",
+          "outcome": "failed",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": false,
+          "v3": {
+            "action": false,
+            "interpretation": false,
+            "values": false,
+            "completeness": false,
+            "unit": false,
+            "period": false,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-715",
+          "expected": "answer",
+          "outcome": "clarifying",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": false,
+          "v3": {
+            "action": false,
+            "interpretation": false,
+            "values": false,
+            "completeness": false,
+            "unit": false,
+            "period": false,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-718",
+          "expected": "answer",
+          "outcome": "failed",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": false,
+          "v3": {
+            "action": false,
+            "interpretation": true,
+            "values": false,
+            "completeness": false,
+            "unit": null,
+            "period": false,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-720",
+          "expected": "answer",
+          "outcome": "answered",
+          "values_match": false,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": true,
+            "interpretation": false,
+            "values": false,
+            "completeness": true,
+            "unit": true,
+            "period": true,
+            "evidence": true,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-726",
+          "expected": "clarify",
+          "outcome": "clarifying",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": true,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": false,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-731",
+          "expected": "clarify",
+          "outcome": "answered",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": false,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": null,
+            "content": null
+          }
+        }
+      ],
+      "error_categories": {
+        "n": 39,
+        "counts": {
+          "correct": 33,
+          "incorrect_answer": 2,
+          "unnecessary_decline": 0,
+          "unnecessary_clarification": 1,
+          "abstained": 0,
+          "wrong_clarification": 1,
+          "missed_decline": 0,
+          "wrong_route": 0,
+          "system_failure": 2
+        },
+        "shares": {
+          "correct": 0.8461538461538461,
+          "incorrect_answer": 0.05128205128205128,
+          "unnecessary_decline": 0.0,
+          "unnecessary_clarification": 0.02564102564102564,
+          "abstained": 0.0,
+          "wrong_clarification": 0.02564102564102564,
+          "missed_decline": 0.0,
+          "wrong_route": 0.0,
+          "system_failure": 0.05128205128205128
+        },
+        "ids": {
+          "incorrect_answer": [
+            "e2e-720",
+            "e2e-731"
+          ],
+          "unnecessary_decline": [],
+          "unnecessary_clarification": [
+            "e2e-715"
+          ],
+          "abstained": [],
+          "wrong_clarification": [
+            "e2e-726"
+          ],
+          "missed_decline": [],
+          "wrong_route": [],
+          "system_failure": [
+            "e2e-704",
+            "e2e-718"
+          ]
+        },
+        "released_answers": 23,
+        "released_correct": 21,
+        "released_precision": 0.9130434782608695,
+        "not_answered": 11,
+        "not_answered_correctly": 10
+      },
+      "checks_v3": {
+        "action": {
+          "n": 39,
+          "pass_rate": 0.8974358974358975
+        },
+        "interpretation": {
+          "n": 25,
+          "pass_rate": 0.88
+        },
+        "values": {
+          "n": 25,
+          "pass_rate": 0.84
+        },
+        "completeness": {
+          "n": 24,
+          "pass_rate": 0.875
+        },
+        "unit": {
+          "n": 22,
+          "pass_rate": 0.9090909090909091
+        },
+        "period": {
+          "n": 24,
+          "pass_rate": 0.875
+        },
+        "evidence": {
+          "n": 25,
+          "pass_rate": 0.88
+        },
+        "clarify_slot": {
+          "n": 6,
+          "pass_rate": 0.8333333333333334
+        },
+        "content": {
+          "n": 3,
+          "pass_rate": 1.0
+        }
+      }
+    },
+    {
+      "path": "outputs/predictions/m6f4_heldout_t3_v5_r3.jsonl",
+      "n": 39,
+      "success_rate": 0.7948717948717948,
+      "success_ci95": [
+        0.6666666666666666,
+        0.9230769230769231
+      ],
+      "execution_accuracy": 0.76,
+      "abstention_precision": 0.8333333333333334,
+      "abstention_recall": 0.9090909090909091,
+      "wrong_answer_rate": 0.13043478260869565,
+      "outcome_counts": {
+        "answered": 23,
+        "failed": 1,
+        "clarifying": 9,
+        "declined": 3,
+        "described": 2,
+        "searched": 1
+      },
+      "failure_rate": 0.02564102564102564,
+      "failure_causes": {
+        "result_check_failed": 1
+      },
+      "latency_ms": {
+        "p50": 7179.0,
+        "p95": 15907.3,
+        "max": 19374.0
+      },
+      "first_event_ms": {
+        "p50": 55.0,
+        "p95": 57.1,
+        "max": 58.0
+      },
+      "calls_per_answered": 4.6521739130434785,
+      "tokens_in": 1533802,
+      "tokens_out": 23729,
+      "cost_usd_est": 0.47462634,
+      "cost_per_answered_usd_est": 0.020635927826086954,
+      "sql_repairs": 0,
+      "sql_attempts": 93,
+      "narration_retries": 0,
+      "widened_searches": 0,
+      "sql_repairs_per_run": 0.0,
+      "narration_retries_per_run": 0.0,
+      "widened_searches_per_run": 0.0,
+      "review_cases": [
+        {
+          "id": "e2e-704",
+          "expected": "answer",
+          "outcome": "failed",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": false,
+          "v3": {
+            "action": false,
+            "interpretation": false,
+            "values": false,
+            "completeness": false,
+            "unit": false,
+            "period": false,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-708",
+          "expected": "answer",
+          "outcome": "answered",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": true,
+          "v3": {
+            "action": true,
+            "interpretation": true,
+            "values": false,
+            "completeness": false,
+            "unit": true,
+            "period": true,
+            "evidence": true,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-715",
+          "expected": "answer",
+          "outcome": "clarifying",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": false,
+          "v3": {
+            "action": false,
+            "interpretation": false,
+            "values": false,
+            "completeness": false,
+            "unit": false,
+            "period": false,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-720",
+          "expected": "answer",
+          "outcome": "answered",
+          "values_match": false,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": true,
+            "interpretation": false,
+            "values": false,
+            "completeness": true,
+            "unit": true,
+            "period": true,
+            "evidence": true,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-721",
+          "expected": "answer",
+          "outcome": "clarifying",
+          "values_match": false,
+          "narration_match": false,
+          "entity_match": false,
+          "v3": {
+            "action": false,
+            "interpretation": true,
+            "values": false,
+            "completeness": false,
+            "unit": false,
+            "period": true,
+            "evidence": false,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-726",
+          "expected": "clarify",
+          "outcome": "clarifying",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": true,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": false,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-731",
+          "expected": "clarify",
+          "outcome": "answered",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": false,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": null,
+            "content": null
+          }
+        },
+        {
+          "id": "e2e-735",
+          "expected": "decline",
+          "outcome": "clarifying",
+          "values_match": true,
+          "narration_match": true,
+          "entity_match": true,
+          "v3": {
+            "action": false,
+            "interpretation": null,
+            "values": null,
+            "completeness": null,
+            "unit": null,
+            "period": null,
+            "evidence": null,
+            "clarify_slot": null,
+            "content": null
+          }
+        }
+      ],
+      "error_categories": {
+        "n": 39,
+        "counts": {
+          "correct": 31,
+          "incorrect_answer": 3,
+          "unnecessary_decline": 0,
+          "unnecessary_clarification": 2,
+          "abstained": 0,
+          "wrong_clarification": 1,
+          "missed_decline": 1,
+          "wrong_route": 0,
+          "system_failure": 1
+        },
+        "shares": {
+          "correct": 0.7948717948717948,
+          "incorrect_answer": 0.07692307692307693,
+          "unnecessary_decline": 0.0,
+          "unnecessary_clarification": 0.05128205128205128,
+          "abstained": 0.0,
+          "wrong_clarification": 0.02564102564102564,
+          "missed_decline": 0.02564102564102564,
+          "wrong_route": 0.0,
+          "system_failure": 0.02564102564102564
+        },
+        "ids": {
+          "incorrect_answer": [
+            "e2e-708",
+            "e2e-720",
+            "e2e-731"
+          ],
+          "unnecessary_decline": [],
+          "unnecessary_clarification": [
+            "e2e-715",
+            "e2e-721"
+          ],
+          "abstained": [],
+          "wrong_clarification": [
+            "e2e-726"
+          ],
+          "missed_decline": [
+            "e2e-735"
+          ],
+          "wrong_route": [],
+          "system_failure": [
+            "e2e-704"
+          ]
+        },
+        "released_answers": 23,
+        "released_correct": 20,
+        "released_precision": 0.8695652173913043,
+        "not_answered": 12,
+        "not_answered_correctly": 10
+      },
+      "checks_v3": {
+        "action": {
+          "n": 39,
+          "pass_rate": 0.8717948717948718
+        },
+        "interpretation": {
+          "n": 25,
+          "pass_rate": 0.88
+        },
+        "values": {
+          "n": 25,
+          "pass_rate": 0.8
+        },
+        "completeness": {
+          "n": 24,
+          "pass_rate": 0.8333333333333334
+        },
+        "unit": {
+          "n": 22,
+          "pass_rate": 0.8636363636363636
+        },
+        "period": {
+          "n": 24,
+          "pass_rate": 0.9166666666666666
+        },
+        "evidence": {
+          "n": 25,
+          "pass_rate": 0.88
+        },
+        "clarify_slot": {
+          "n": 6,
+          "pass_rate": 0.8333333333333334
+        },
+        "content": {
+          "n": 3,
+          "pass_rate": 1.0
+        }
+      }
+    }
+  ],
+  "success_rate_mean": 0.8290598290598291,
+  "success_rate_min": 0.7948717948717948,
+  "success_rate_max": 0.8461538461538461,
+  "success_rate_range": 0.05128205128205132,
+  "items_compared": 39,
+  "items_changed_correctness": [
+    "e2e-708",
+    "e2e-718",
+    "e2e-721",
+    "e2e-735"
+  ],
+  "run_to_run_instability": 0.10256410256410256,
+  "error_categories_mean": {
+    "correct": 32.333333333333336,
+    "incorrect_answer": 2.0,
+    "unnecessary_decline": 0.0,
+    "unnecessary_clarification": 1.3333333333333333,
+    "abstained": 0.0,
+    "wrong_clarification": 1.0,
+    "missed_decline": 0.6666666666666666,
+    "wrong_route": 0.0,
+    "system_failure": 1.6666666666666667
+  },
+  "scorer_rules": "v3",
+  "gold": [
+    "data/eval/e2e_heldout_m6_t3.v1.jsonl"
+  ],
+  "experiment": null,
+  "scored_at": "2026-12-10T07:53:38.258389+00:00"
+}

@@ -1,0 +1,53 @@
+[
+  {
+    "run": "m6f4_test_v5_r1.jsonl",
+    "released_answers": 86,
+    "with_a_decided_check": 86,
+    "claims_supported": 1.0,
+    "intent_aligned": 0.9883720930232558,
+    "supported_and_aligned": 0.9883720930232558,
+    "failing": [
+      {
+        "id": "e2e-006",
+        "unsupported_claims": [],
+        "misaligned_slots": [
+          "place"
+        ]
+      }
+    ]
+  },
+  {
+    "run": "m6f4_test_v5_r2.jsonl",
+    "released_answers": 88,
+    "with_a_decided_check": 88,
+    "claims_supported": 1.0,
+    "intent_aligned": 0.9886363636363636,
+    "supported_and_aligned": 0.9886363636363636,
+    "failing": [
+      {
+        "id": "e2e-006",
+        "unsupported_claims": [],
+        "misaligned_slots": [
+          "place"
+        ]
+      }
+    ]
+  },
+  {
+    "run": "m6f4_test_v5_r3.jsonl",
+    "released_answers": 86,
+    "with_a_decided_check": 86,
+    "claims_supported": 1.0,
+    "intent_aligned": 0.9883720930232558,
+    "supported_and_aligned": 0.9883720930232558,
+    "failing": [
+      {
+        "id": "e2e-006",
+        "unsupported_claims": [],
+        "misaligned_slots": [
+          "place"
+        ]
+      }
+    ]
+  }
+]
