@@ -29,7 +29,20 @@ Other steps: `--steps data` rebuilds the tables from data.gov.in (needs `DATA_GO
 runs are not deterministic, so new runs vary within the range the report gives over three runs.
 The README, section "Reproducing the results", maps every reported result to its command.
 
-## Record of the fresh-clone check
+## Record of the fresh-clone checks
+
+### Independent check
+
+| Item | Record |
+| --- | --- |
+| Performed by | Shaoni Samanta (T1), who did not assemble the repository |
+| Date | 10 December 2026, evening (IST) |
+| Starting point | Fresh clone of the public repository on her own machine, following only the README and this file |
+| Command | `python scripts/reproduce.py` |
+| Key results reproduced | Yes (the run ended with `REPRODUCED`) |
+| Deviations or issues | None reported |
+
+### Check by the integrator (before the independent check)
 
 | Item | Record |
 | --- | --- |
@@ -52,10 +65,6 @@ The README, section "Reproducing the results", maps every reported result to its
    `data/release/data_processed_m6.zip` (7.6 MB; GODL-India permits redistribution with
    attribution, see `docs/LICENSES.md`) and `reproduce.py` unpacks it after checking its SHA-256.
    The second run, with the release unpacked, reproduced every value.
-2. **Not an independent member.** The course asks for the check to be made by a member who did
-   not assemble the repository. It could not be arranged before the deadline, so it was made by
-   the integrator, from a fresh clone and using only the written instructions. A check by another
-   member remains to be recorded here.
-3. **Not re-run.** Live agent runs (cost, and non-deterministic by nature), Kev training (needs a
+2. **Not re-run.** Live agent runs (cost, and non-deterministic by nature), Kev training (needs a
    T4 GPU, about 54 minutes per run) and the deployed-latency measurement were not repeated; their
    committed outputs and commands are listed in the README.
