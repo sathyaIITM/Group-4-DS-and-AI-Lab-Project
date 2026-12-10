@@ -28,7 +28,8 @@ text must be written (query intent, SQL, narration, clarifying questions).
 
 ## Status
 
-Milestone 5 (evaluation and analysis of results) was submitted on 26 November 2026.
+Milestone 6 (deployment and documentation, final report) is submitted on 10 December 2026. The
+agent is deployed at https://35.200.220.121.sslip.io from the code-freeze tag `m6-freeze-3`.
 
 | Area | State |
 | --- | --- |
@@ -37,13 +38,14 @@ Milestone 5 (evaluation and analysis of results) was submitted on 26 November 20
 | Agent | LangGraph graph, built and tested; runs end to end with Gemini on Vertex AI |
 | Versions measured | v0-v2 (Milestone 4); v2 with the Milestone 5 fixes, v3 (GEPA-optimised intent prompt) and v4 (Kev on the domain decision) on 140 test items |
 | Decision models | Kev-0.8B `ep3_s2` serves the domain decision (passes the gate against Jev); Kev and Laya compared under one matched fine-tuning protocol; tool selection stays on Jev |
-| Demonstration app | FastAPI service with a streaming browser page (`app/api`, `app/ui`) |
-| Next (Milestone 6) | Deployment, user interface, evidence and data provenance report, guardrails, v5 (light: code check of every stated value and the confidence badge), v6 (recalibration procedure) |
+| Agent v5 (Milestone 6) | Code check of every stated number (trace to a result cell or a derived value), claim and intent check, confidence badge shown as a label, Evidence and Data Provenance Report built by code with every answer; asynchronous model calls |
+| Deployment | Docker Compose stack on a Compute Engine VM (Mumbai): Caddy (HTTPS), browser page, FastAPI service, Gemini on Vertex AI through the VM's service account; images built and pushed by GitHub Actions to Artifact Registry; input guardrails, rate limit and daily cap, `/status` |
+| Documentation | `docs/overview.md`, `docs/technical_doc.md`, `docs/user_guide.md`, `docs/api_doc.md`, `docs/LICENSES.md`, `deployment/README.md`; final report in `docs/milestones/` |
 
 ## Quick start
 
 **Live demonstration:** https://35.200.220.121.sslip.io (agent v5 at the code-freeze tag
-`m6-freeze`; `GET /api/status` shows the deployed commit). Demonstration video: [FILL: link].
+`m6-freeze-3`; `GET /api/status` shows the deployed commit). Demonstration video: [FILL: link].
 
 Run it locally in five commands (Python 3.12 or 3.13; stub mode makes no model call and costs
 nothing):
@@ -284,6 +286,20 @@ with its output is listed in report Appendix A. Weights are not in git; run reco
 
 ## Repository layout
 
+How the course's recommended structure maps onto this repository:
+
+| Recommended | Here | Note |
+| --- | --- | --- |
+| `app/` (Streamlit or Gradio app) | `app/ui/` | Static browser page served by Caddy; streams from the API |
+| `api/` (FastAPI or Flask service) | `app/api/` | FastAPI: `/ask`, `/stream`, `/status`, `/healthz`, `/conversations/{id}` |
+| `src/` (model and pipeline code) | `src/analyst/` | Package `analyst` (layout below) |
+| `notebooks/` | `notebooks/` | EDA, Kev and Laya training notebooks |
+| `data/` (structure, links or samples) | `data/` | Evaluation sets, splits, labels and samples; the published tables (`data/processed/`) are built by `scripts/run_pipeline.py` or unzipped from the frozen data release |
+| `models/` (saved models or weights) | `models/` | Run registry; checkpoints are not tracked (Kev `ep3_s2` is kept by the team) |
+| `docs/` (overview, technical doc, user guide, API doc, licences) | `docs/` | `overview.md`, `technical_doc.md`, `user_guide.md`, `api_doc.md`, `LICENSES.md` |
+| `requirements.txt`, `README.md`, `LICENSE` | Repository root | `requirements.txt` holds the runtime pins; `requirements.lock.txt` the full evaluated environment |
+| (deployment) | `deployment/`, `docker-compose.yml`, `infra/`, `.github/workflows/` | VM set-up and deploy scripts, Compose stack, Caddy, CI and CD |
+
 ```
 app/           api (FastAPI service, /ask and /stream), ui (browser page), admin (health check only)
 configs/       agent, model, train, inference and evaluation settings; prompts; table sources
@@ -313,7 +329,9 @@ tests/         unit and integration tests
 
 | Document | Content |
 | --- | --- |
-| [Milestone 5 report](docs/milestones/Milestone5_Report.md), [slides](docs/milestones/Milestone5_TA_Presentation.pptx) | Evaluation and analysis of results (current) |
+| [Final project report](docs/milestones/Final_Project_Report.pdf) ([Markdown](docs/milestones/Final_Project_Report.md)) | Milestone 6: the whole project, ten sections |
+| [Overview](docs/overview.md), [technical documentation](docs/technical_doc.md), [user guide](docs/user_guide.md), [API](docs/api_doc.md), [licences](docs/LICENSES.md), [deployment](deployment/README.md) | Milestone 6 documentation |
+| [Milestone 5 report](docs/milestones/Milestone5_Report.md), [slides](docs/milestones/Milestone5_TA_Presentation.pptx) | Evaluation and analysis of results |
 | [Milestone 4 report](docs/milestones/Milestone4_Report.md), [slides](docs/milestones/Milestone4_TA_Presentation.pptx) | Training, configuration and evaluation |
 | [Milestone 3 report](docs/milestones/Milestone3_Report.md) | Architecture and end-to-end pipeline design |
 | [Milestone 2 report](docs/milestones/Milestone2_Report.md) | Dataset identification and preparation |

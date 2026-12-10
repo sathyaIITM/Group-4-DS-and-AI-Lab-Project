@@ -369,9 +369,90 @@ The protocol, including the selection rule that must be fixed before any run, is
 
 ## 6. Inference pipeline
 
-*(T2)*
+A question passes through a fixed LangGraph graph (`src/analyst/agents/graph.py`, 36 nodes in
+`NODE_NAMES`; specification `docs/specs/agent_graph.md`). Every path ends at
+`finalize_response`, which writes the run log. For an answered question in v5 the path is:
 
----
+1. **Intake and screening** (`receive_request`, `screen_request`): conversation memory is
+   restored; empty, oversized and unsafe requests (prompt injection, write requests, personal
+   data, abuse, obvious off-topic tasks; `agents/guardrails.py`) end at
+   `respond_out_of_scope` with a fixed reply and no model call.
+2. **Catalogue retrieval** (`retrieve_catalogue_candidates`): the top tables by hybrid ranking,
+   BM25 fused with `BAAI/bge-small-en-v1.5` embeddings held in memory, with indicator and place
+   slots and a Hindi/Hinglish glossary (`retrieval/catalogue.py`); lexical ranking is the
+   fallback when the embedding model cannot be loaded.
+3. **Routing** (`route_tool_and_domain`, `escalate_to_jev`, `resolve_routing_decision`): the tool
+   decision (query, chart, describe, search, explain, clarify, decline) is taken by Jev and the
+   domain decision by Kev-0.8B (`ep3_s2`, temperature-calibrated); a domain decision whose
+   calibrated maximum probability lies in the escalation band `[0, 0.408)` is re-asked to Jev.
+   The hosted LLM is the fallback in each chain (`configs/inference.yaml`, v5:
+   `tool: [jev, llm]`, `domain: [kev, jev, llm]`). The two decisions are asked concurrently.
+4. **Context and intent** (`retrieve_context_and_examples`, `extract_query_intent`): the
+   candidate tables, their indicators, guidance cards and verified examples are passed to Gemini
+   on Vertex AI (`configs/model.yaml`), which returns a structured `QueryIntent` with the pinned
+   prompt `intent_gepa.v3`; values outside the retrieved entries are rejected and retried.
+5. **Resolution and coverage** (`resolve_places_periods_units`, `check_coverage`,
+   `define_supported_scope_and_caveats`): code maps places (abbreviations, aliases, regions,
+   sub-divisions; `configs/reference/`), periods (survey, fiscal and agricultural years) and
+   units into an `InterpretationPlan`, and checks that a table covers the measure, places and
+   periods. Missing details lead to `ask_clarification`; uncovered requests lead to
+   `decline_and_log_data_request`.
+6. **Query** (`generate_sql_with_hosted_llm`, `validate_sql_with_sqlglot`,
+   `bounded_sql_repair`, `execute_read_only_duckdb`): Gemini writes SQL from the plan; sqlglot
+   admits a single SELECT over catalogue tables only; DuckDB runs it in memory over the
+   read-only Parquet files (10 s timeout, 1,000-row cap); a failed statement gets a bounded
+   repair.
+7. **Results** (`compute_derivations`, `deterministic_result_checks`, `build_evidence_bundle`):
+   changes, differences, shares and growth rates are computed in code; the result is checked
+   for emptiness, requested indicators and periods, and value quality; an evidence bundle records
+   sources, plan, SQL and rows.
+8. **Narration and verification** (`narrate_from_result_only`, `verify_numbers_deterministically`,
+   `verify_claim_support_and_intent`): Gemini writes the answer from the evidence only; every
+   number must map to a result cell or a derived value (with unit conversions such as lakh and
+   bales), and claims of direction, ranking, place and period are checked against the plan and
+   the result. An untraced number or unsupported claim leads to a new narration or to
+   `abstain_with_reason`.
+9. **Confidence, release and presentation** (`calibrate_end_to_end_confidence`,
+   `decide_answer_or_abstain`, `assemble_answer_and_evidence_panel`, `select_chart_type`,
+   `render_chart`): the badge label is set by rules from the checks and decision confidences; the
+   Evidence and Data Provenance Report is built by code from the run record
+   (`evidence/provenance.py`); a chart type is chosen from the result shape and rendered as a
+   Vega-Lite specification.
+
+The graph runs asynchronously (`ainvoke_graph`, `astream`): model, Jev and Kev calls are awaited,
+and nodes without network calls run in worker threads (`graph.off_loop`). `invoke_graph` runs the
+same graph from synchronous code (scripts and evaluation runners).
+
+**From Python** (repository root; stub mode needs no credentials and makes no model call):
+
+```python
+import uuid
+
+from analyst.agents.graph import invoke_graph
+from analyst.agents.model_nodes import live_model_nodes
+from analyst.agents.state import AnalystState, RunConfig
+
+state = AnalystState(
+    run_id=str(uuid.uuid4()),
+    conversation_id=str(uuid.uuid4()),
+    question="Unemployment rate in Kerala in 2021-22",
+    config=RunConfig.from_files("v5"),
+)
+# Stub mode: overrides=None. Live mode needs GOOGLE_CLOUD_PROJECT with gcloud application-default
+# credentials, TYPESAFE_API_KEY (Jev) and a Kev server at KEV_BASE_URL (default 127.0.0.1:8009).
+final = invoke_graph(state, overrides=live_model_nodes("v5"))
+print(final.outcome, final.response_text)
+```
+
+**Through the API** (the deployed application runs v5 in live mode):
+
+```bash
+curl -s -X POST -H "Content-Type: application/json" \
+  -d '{"question":"Unemployment rate in Kerala in 2021-22"}' \
+  https://35.200.220.121.sslip.io/api/ask
+```
+
+The reply keys are listed in `docs/api_doc.md`.
 
 ## 7. Deployment details
 
@@ -437,9 +518,48 @@ returns the reply keys `run_id`, `conversation_id`, `outcome`, `text`, `options`
 
 ## 8. System design considerations
 
-*(T2)*
+**Layers.** The system has five layers with typed boundaries: the browser page
+(`app/ui/static/index.html`); the API (`app/api/main.py`, FastAPI with streaming); the agent graph
+(`src/analyst/agents/`); deterministic tools (`src/analyst/tools/`: resolution of places, periods
+and units, SQL validation and execution, derivations, checks, numbers and claims, confidence,
+charts) beside the model clients (`src/analyst/inference/`, `src/analyst/decisions/`); and the
+data (`data/processed/`, Parquet tables and `catalogue.json`). Every exchange between nodes uses
+a Pydantic contract from `src/analyst/contracts/` (intent, plan, SQL, results, checks, evidence,
+narration, decisions, response).
 
----
+**Modularity.** Versions v0-v6 are not separate code paths: each is a set of backend chains and
+switches in `configs/inference.yaml` (for example which decision backend answers the tool and
+domain decisions, and whether verification runs), and a variant changes the chains for one
+experiment (`jev_routing`). Prompts are versioned files in `configs/prompts/`, loaded by a
+registry that hashes each prompt; `configs/model.yaml` pins a prompt per version (`prompt_pins`).
+Nodes are plain functions keyed by name; the stub nodes are replaced by live nodes through
+`build_graph(overrides=...)`, which is how tests, scripts and the API select stub or live mode.
+
+**Data flow and retrieval.** Questions never reach the data directly: retrieval chooses
+candidate tables, the hosted model chooses among them in a structured intent, code resolves that
+intent into a plan, and only SQL generated from the plan and admitted by the validator reads the
+tables. Catalogue retrieval for the agent holds its BM25 and embedding index in memory
+(`retrieval/hybrid.py` with no database URL), built from one entry per table and its indicators
+and warmed up when the API starts. The Postgres database with pgvector in `docker-compose.yml`
+is the vector store of the Milestone 3 retrieval proof of concept (`pipelines/rag_poc.py`); the
+agent does not depend on it. Guidance cards and verified examples are read from
+`configs/rag/` and `data/sample/`.
+
+**Scalability.** The API process holds no per-request state beyond the conversation memory in
+SQLite and the run log; model calls are asynchronous, so one process serves concurrent
+questions while they wait on the network, and the per-client rate limit and daily cap bound the
+load and the cost. The deployment runs one uvicorn worker on a 2-vCPU VM. Scaling out would need
+the limit counters and conversation memory in a shared store (for example the Postgres database
+already in the stack) before adding workers or VMs, and a GPU endpoint for Kev so that the
+deployment can run the evaluated v5 configuration instead of the `jev_routing` variant.
+
+**Determinism and safety.** The model writes text only: intent, SQL, narration and clarifying
+questions. Codes, periods, units, derived values, checks, the badge, the provenance report and the
+chart are computed by code from the result. SQL is read-only by construction (single SELECT over
+catalogue tables, in-memory database over read-only Parquet files). Given a plan and a result,
+the resolution, checks, derivations, badge and provenance report are deterministic; the intent,
+the SQL and the narration come from the hosted model at temperature 0 and can still vary between
+calls, which is why every released figure is checked against the result.
 
 ## 9. Error handling and monitoring
 
@@ -535,8 +655,6 @@ final report are listed beside each table of its Section 7.
 
 ## 11. Future work and maintenance
 
-*(T3)*
-
 **Hosting Kev on the deployment.** The deployed VM runs v5 with the `jev_routing` variant because
 Kev, the fine-tuned 0.8B decision model, needs a GPU for interactive latency: on a CPU a domain
 decision took 3.4 to 5.5 s on an Apple M-series laptop (60 development states, float32, labels
@@ -546,3 +664,36 @@ GPU quota ("GPUs (all regions)" and one NVIDIA T4 or L4 in `asia-south1`), then 
 one T4 (about USD 0.55 an hour on demand) or Cloud Run with a GPU and scaling to zero. With Kev
 hosted, the deployment runs v5 without a variant (domain on Kev, escalated to Jev inside the
 calibrated band), the configuration of the evaluation runs.
+
+**Possible extensions.** More tables from data.gov.in through the existing pipeline (one source
+configuration and profile per table); questions in Hindi and code-mixed Hindi-English beyond the
+current glossary, with a calibration split for them (planned for v6 and not completed); Kev on the
+tool decision, which stayed on Jev in Milestone 5 (the joint checkpoint was reported as a
+component result only); GPU
+hosting of Kev for the deployment (above); and an end-to-end confidence that sees errors of the
+query plan, which the current badge cannot (objective O3 in the final report).
+
+**Known limitations.** The deployment limitations are listed with their effects and handling in
+`deployment/README.md`, Section 10. The badge's probability is not calibrated on held-out runs,
+so the interface shows the badge label and its reasons only.
+
+**Retraining and updating.**
+
+- Data: `python scripts/run_pipeline.py` rebuilds `data/processed/` from the source
+  configurations in `configs/sources/` and `configs/profiles/`; `python scripts/check_catalogue.py`
+  and `python scripts/check_reference.py` check the result.
+- Kev: training runs are defined in `configs/train.yaml` and planned by
+  `src/analyst/models/kev_runs.py`; the notebook `notebooks/kev_train_t4.ipynb` trains on a free
+  T4 GPU (Kaggle or Colab) and `scripts/run_kev_local.py` runs a smoke test locally. A new
+  checkpoint is scored with `scripts/score_kev_run.sh`, its temperatures are refitted on the
+  calibration split (`src/analyst/evaluation/decision_eval.py`), and it replaces `kev.checkpoint`
+  in `configs/model.yaml` only after passing the gate against Jev.
+- Agent: after a change, run `python -m pytest`, then the development items with
+  `python -m analyst.evaluation.e2e_eval run --live --yes --workers 1 --version v5
+  --experiment <name> --member <T1-T4> --set data/eval/e2e_dev*.jsonl
+  --out outputs/predictions/<name>.jsonl`, and score with `python -m analyst.evaluation.e2e_eval
+  score --scorer v3 --predictions outputs/predictions/<name>.jsonl --gold data/eval/e2e_dev*.jsonl
+  --out outputs/reports/<name>.json`; test sets are run only at a code freeze.
+
+**Maintainers.** Group 4 (DS and AI Lab project). Questions and problem reports: the issues page
+of the repository, https://github.com/sathyaIITM/Group-4-DS-and-AI-Lab-Project/issues.

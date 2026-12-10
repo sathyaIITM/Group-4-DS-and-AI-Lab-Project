@@ -4,6 +4,37 @@ Entries follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions track the evaluation ladder: `v0` baseline through `v6` retraining and
 recalibration, as defined in [docs/milestones/Milestone1_Report.md](docs/milestones/Milestone1_Report.md).
 
+## [Milestone 6] - 2026-12-10
+
+### Added
+
+- v5: code check of every stated number with a trace to a result cell or a derived value
+  (`tools/numbers.py`), claim and intent check (`tools/claims.py`), confidence badge from the checks
+  shown as a label (`tools/confidence.py`), unit conversions and reference data for State
+  abbreviations, regions and market aliases (`configs/reference/`).
+- Evidence and Data Provenance Report built by code with every answered turn
+  (`src/analyst/evidence/provenance.py`), returned by the API and shown in the page, with Markdown
+  and JSON downloads; demonstration set (`data/eval/provenance_demo.v1.jsonl`).
+- Deployment: Docker Compose stack on a Compute Engine VM (Caddy with HTTPS, page, API, admin,
+  database), `/status`, rate limit, daily cap and optional access code, input guardrails with a
+  20-item adversarial set (`data/eval/guardrails_v1.jsonl`), retrieval model built into the API
+  image, start-up warm-up; GitHub Actions for CI and for deployment through Artifact Registry with
+  Workload Identity Federation (`.github/workflows/`, `deployment/`).
+- Asynchronous agent: awaited model, Jev and Kev calls, graph run with `ainvoke`/`astream`;
+  parity check against the synchronous agent (`scripts/m6_async_parity.py`).
+- Evaluation: three error categories in every score report, claim-support check, chart
+  appropriateness rubric, latency of the deployed app (`scripts/m6_latency.py`), human rating
+  sheet and scoring (`scripts/m6_rating.py`), held-out set written after the fixes
+  (`data/eval/e2e_heldout_m6_t3.v1.jsonl`).
+- Documentation: `docs/overview.md`, `docs/technical_doc.md`, `docs/user_guide.md`,
+  `docs/api_doc.md`, `docs/LICENSES.md`, `deployment/README.md`, screenshots
+  (`docs/figures/m6/`), final project report (`docs/milestones/`).
+
+### Changed
+
+- Intent prompt `intent_gepa.v3`; inflation base period, bale checks and period labels from the
+  development check (`m6-freeze-2`); off-topic reply text (`m6-freeze-3`).
+
 ## [Milestone 5] - 2026-11-26
 
 ### Added
