@@ -22,8 +22,11 @@ text must be written (query intent, SQL, narration, clarifying questions).
 - [Results](#results)
 - [Setup](#setup)
 - [Running](#running)
+- [Reproducing the results](#reproducing-the-results)
 - [Repository layout](#repository-layout)
 - [Documents](#documents)
+- [Troubleshooting](#troubleshooting)
+- [Limitations and future work](#limitations-and-future-work)
 - [Team](#team)
 
 ## Status
@@ -223,7 +226,11 @@ and [version_ladder_test.md](outputs/reports/version_ladder_test.md).
 
 ## Setup
 
-Python 3.12 or 3.13.
+Python 3.12 or 3.13 (results produced with 3.13). Tested on macOS 15+ (Apple silicon) and
+Ubuntu 22.04/24.04; on Windows use WSL2. Hardware: any machine with 8 GB RAM and about 5 GB of disk
+runs the tests, the stub agent and the re-scoring of every reported result. Kev-0.8B needs a
+GPU (training: one 16 GB T4, fp32) or an Apple-silicon Mac for serving; live runs need a Google
+Cloud project with Vertex AI and a Jev key (`.env.example` lists every variable).
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -302,6 +309,60 @@ serving uses [scripts/serve_kev.sh](scripts/serve_kev.sh) and scoring
 with its output is listed in report Appendix A. Weights are not in git; run records are in
 [outputs/reports/kev_runs/](outputs/reports/kev_runs/) and [models/registry.json](models/registry.json).
 
+## Reproducing the results
+
+One entry point runs the major steps in sequence and needs no API key and no cloud credit:
+
+```bash
+python scripts/reproduce.py                  # check -> tests -> results (about 5 minutes)
+python scripts/reproduce.py --steps results  # only re-score the committed runs (about 3 minutes)
+python scripts/reproduce.py --steps data     # rebuild data/processed/ (needs DATA_GOV_IN_API_KEY)
+python scripts/reproduce.py --steps live     # print the paid commands that re-run the agent
+```
+
+The `results` step re-scores the committed agent runs (`outputs/predictions/m6f4_*`,
+`m6_test140_*`) with the same scorer and scripts as the final report, writes the new reports to
+`outputs/reproduce/` and compares every value with the committed reports in
+`outputs/reports/m6_test/` and `outputs/reports/m6_rating/`. Expected ending:
+
+```text
+  m6f4_test140_v5_scorer_v3.json                       1518          0
+  ...                                               (14 reports, 0 differing values)
+  Headline results (final report, Section 7):
+    v5 end-to-end success, 140 test items, mean of 3 runs: 0.814
+    v5 abstention precision (O4), per run: 0.829, 0.854, 0.857
+    v5 end-to-end success, 39 held-out items: 0.829
+    v5 minus v3: +0.124, McNemar p = 0.0009
+REPRODUCED
+```
+
+| Result in the final report | Reproduced by | Cost |
+| --- | --- | --- |
+| End-to-end success, error categories, abstention precision (O1, O4, O7) | `reproduce.py --steps results` | Free |
+| Claim support and chart rubric (O2, O8), badge ECE (O3) | `reproduce.py --steps results` | Free |
+| Human rating (O2, O8, kappa) | `reproduce.py --steps results` (`scripts/m6_rating.py score`) | Free |
+| Kev and Laya decision-model results | `scripts/score_kev_run.sh <run>` on committed predictions (Milestone 4 report, Appendix A) | Free |
+| New agent runs | `reproduce.py --steps live` prints the commands | About USD 2.3 per 140-item run |
+| Kev training | [notebooks/kev_train_t4.ipynb](notebooks/kev_train_t4.ipynb) on a Colab or Kaggle T4 | About 54 minutes per run |
+| Deployed latency (O5) | `python scripts/m6_latency.py --base <url>` | About USD 0.25 |
+
+Re-running the agent gives different runs (the hosted model is not deterministic, and Vertex AI
+model versions change); the report gives the range over three runs. The record of the
+independent fresh-clone check is in [REPRODUCIBILITY.md](REPRODUCIBILITY.md).
+
+**Minimal working example** (no key, no cost): after installing, run
+`python scripts/run_agent.py --question "Show monthly rainfall in Kerala"` (stub mode), or start
+the app as in the Quick start and ask a question in the browser. Against the API:
+
+```bash
+curl -s -X POST -H "Content-Type: application/json" \
+  -d '{"question":"Unemployment rate in Kerala in 2021-22"}' https://35.200.220.121.sslip.io/api/ask
+```
+
+returns JSON with `answer`, `outcome` (`answered`), `badge_label`, `badge_reasons`, `evidence`
+and the Evidence and Data Provenance Report under `provenance`; a full example reply is in
+[docs/api_doc.md](docs/api_doc.md).
+
 ## Repository layout
 
 How the course's recommended structure maps onto this repository:
@@ -357,6 +418,40 @@ tests/         unit and integration tests
 | [docs/README.md](docs/README.md) | Index of every report, slide deck and specification |
 | [CHANGELOG.md](CHANGELOG.md), [WORKLOG.md](WORKLOG.md) | Changes by milestone; individual contributions by week |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Branches, code standards and working agreements |
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `ModuleNotFoundError: analyst` | Install the package (`pip install -e ".[dev,retrieval,eval,optimise]"`) or run with `PYTHONPATH=src:.` |
+| Tests skip, or the app says a table is missing | `data/processed/` is empty: run `python scripts/run_pipeline.py` (after `download_raw.py`) or unzip the frozen data release into `data/processed/` |
+| `download_raw.py` fails with 401 or 403 | Set `DATA_GOV_IN_API_KEY` in `.env`; data.gov.in sometimes blocks automated downloads, see [scripts/README.md](scripts/README.md) |
+| Live mode: `DefaultCredentialsError` or 403 from Vertex AI | `gcloud auth application-default login`, set `GOOGLE_CLOUD_PROJECT`, and enable the Vertex AI API |
+| Live mode: 429 from Vertex AI | Shared quota; the client retries with a pause. Run evaluations with `--workers 1` |
+| v4/v5 fall back to Jev for the domain decision | Kev is not reachable: serve it (`scripts/serve_kev.sh models/checkpoints/ep3_s2`) and set `KEV_BASE_URL` (on a Mac outside Docker: `http://127.0.0.1:8009`) |
+| The deployed site answers 502 just after a restart | The retrieval model loads for about 50 s; wait and retry |
+| `reproduce.py` reports differing values | Make sure the working tree is clean (`git status`) and the lock file versions are installed (`-c requirements.lock.txt`) |
+
+More: [deployment/README.md](deployment/README.md), Section 9; [docs/user_guide.md](docs/user_guide.md).
+
+## Limitations and future work
+
+Known limitations (final report, Section 9.2; deployment details in
+[deployment/README.md](deployment/README.md), Section 10):
+
+- **Coverage:** 14 tables, frozen at the data release; other questions are declined or answered by
+  a catalogue search.
+- **Plan errors:** a wrong period, place or indicator chosen by the model is not caught when the
+  query is valid; these are most of the remaining incorrect answers.
+- **Evaluation:** the held-out set was written after the fixes by the team, not fully blind; the
+  hosted model is not deterministic, so results are given over three runs.
+- **Deployment:** one VM without redundancy; Kev is not hosted (no GPU quota), so the live site
+  routes with Jev; rate limits are counted in memory.
+- **Language:** English with Indian place names and some Hinglish; Hindi is not evaluated.
+
+Future work (Section 9.3): checking the resolved plan against the question before execution;
+hosting Kev on a GPU and extending it to the tool decision; recalibration on a refreshed split
+with code-mixed questions; more tables and fresher data; shared storage for limits and memory.
 
 ## Team
 

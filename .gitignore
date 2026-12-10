@@ -329,3 +329,6 @@ credentials*.json
 
 # Superseded drafts kept locally for reference only, not part of the submission
 docs/archive/
+
+# Frozen data release (GODL-India), needed to reproduce the results
+!data/release/data_processed_m6.zip
