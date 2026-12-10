@@ -28,7 +28,7 @@ import random
 import re
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any
+from typing import Any, cast
 
 from pydantic import BaseModel, ConfigDict
 
@@ -195,8 +195,8 @@ def run_intent(
     except Exception as error:  # an unparseable reply counts as a wrong action
         return {"intent_action": "error", "intent_reason": f"{type(error).__name__}: {error}"}
     state = state.model_copy(update={"intent": parsed})
-    resolve = live_tool_nodes()["resolve_places_periods_units"]
-    update = resolve(state)
+    resolve = live_tool_nodes()["resolve_places_periods_units"]  # a synchronous tool node
+    update = cast(dict[str, Any], resolve(state))
     state = state.model_copy(update={k: v for k, v in update.items() if k != "events"})
     record = _interpretation_record(state)
     record.update(

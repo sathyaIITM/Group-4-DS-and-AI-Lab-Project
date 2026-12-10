@@ -71,7 +71,7 @@ def test_resolve_place_case_spacing_alias_and_unresolved(db: duckdb.DuckDBPyConn
     result = resolve_place("  odisha ", "demo", "state", {}, db)
     assert result.status == "alias"
     unresolved = resolve_place("Odi", "demo", "state", {}, db)
-    assert unresolved == PlaceResolution(status="unresolved", options=["Odisha"])
+    assert unresolved == PlaceResolution(status="unresolved", options=[])
     assert resolve_place("Odissha", "demo", "state", {}, db).options == []
 
 

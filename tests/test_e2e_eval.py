@@ -168,3 +168,57 @@ def test_decision_record_restores_raw_probabilities() -> None:
         assert abs(row["raw_probabilities"][label] - value) < 1e-9
     jev = record.model_copy(update={"backend": "jev", "calibrated": False, "temperature": None})
     assert _decision_record(jev)["raw_probabilities"] == jev.probabilities
+
+
+# --- Error categories (Milestone 6) ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("expected", "outcome", "category"),
+    [
+        ("answer", "answered", "incorrect_answer"),
+        ("decline", "answered", "incorrect_answer"),
+        ("clarify", "charted", "incorrect_answer"),
+        ("answer", "declined", "unnecessary_decline"),
+        ("clarify", "declined", "unnecessary_decline"),
+        ("answer", "out_of_scope", "unnecessary_decline"),
+        ("answer", "clarifying", "unnecessary_clarification"),
+        ("answer", "abstained", "abstained"),
+        ("clarify", "clarifying", "wrong_clarification"),
+        ("decline", "clarifying", "missed_decline"),
+        ("describe", "searched", "wrong_route"),
+        ("answer", "failed", "system_failure"),
+    ],
+)
+def test_each_failed_case_has_one_category(expected: str, outcome: str, category: str) -> None:
+    from analyst.evaluation.e2e_eval import error_category
+
+    case = {"id": "x", "expected_action": expected, "outcome": outcome}
+    assert error_category(case, success=False) == category
+
+
+def test_a_successful_case_is_correct_whatever_its_outcome() -> None:
+    from analyst.evaluation.e2e_eval import error_category
+
+    assert error_category({"expected_action": "decline", "outcome": "declined"}, True) == "correct"
+
+
+def test_error_categories_count_every_case_once() -> None:
+    from analyst.evaluation.e2e_eval import ERROR_CATEGORIES, error_categories
+
+    cases = [
+        {"id": "a", "expected_action": "decline", "outcome": "declined"},  # correct
+        {"id": "b", "expected_action": "answer", "outcome": "declined"},
+        {"id": "c", "expected_action": "clarify", "outcome": "declined"},
+        {"id": "d", "expected_action": "answer", "outcome": "clarifying"},
+        {"id": "e", "expected_action": "answer", "outcome": "failed"},
+    ]
+    report = error_categories(cases)
+    assert sum(report["counts"].values()) == len(cases)
+    assert set(report["counts"]) == set(ERROR_CATEGORIES)
+    assert report["counts"]["correct"] == 1
+    assert report["ids"]["unnecessary_decline"] == ["b", "c"]
+    assert report["ids"]["unnecessary_clarification"] == ["d"]
+    assert report["ids"]["system_failure"] == ["e"]
+    assert report["released_answers"] == 0 and report["released_precision"] is None
+    assert report["not_answered"] == 4 and report["not_answered_correctly"] == 2

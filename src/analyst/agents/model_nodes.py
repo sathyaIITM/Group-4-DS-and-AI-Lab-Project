@@ -15,7 +15,7 @@ backend sets `node_error`; the next edge then ends the run with `failed / backen
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -31,7 +31,7 @@ from analyst.decisions.router import Backends, BackendUnavailableError, RouterCo
 from analyst.inference import clarify, intent, narrate, replies, sqlgen
 from analyst.inference.llm import BudgetExhaustedError, LlmCallRecord, LlmClient, LlmError
 
-NodeFn = Callable[[AnalystState], dict[str, Any]]
+NodeFn = Callable[[AnalystState], dict[str, Any] | Awaitable[dict[str, Any]]]
 Schemas = Callable[[InterpretationPlan], Mapping[str, Any] | str]
 
 
@@ -76,13 +76,14 @@ def _failed(state: AnalystState, node: str, counters: Counters, error: Exception
     }
 
 
-def _run(
-    state: AnalystState, node: str, body: Callable[[Counters], dict[str, Any]]
+async def _run(
+    state: AnalystState, node: str, body: Callable[[Counters], Awaitable[dict[str, Any]]]
 ) -> dict[str, Any]:
-    """Run a node body on a copy of the counters and turn errors into a failure update."""
+    """Run an (asynchronous) node body on a copy of the counters and turn errors into a failure
+    update."""
     counters = state.counters.model_copy()
     try:
-        update = body(counters)
+        update = await body(counters)
     except (LlmError, BackendUnavailableError, ValueError) as error:
         return _failed(state, node, counters, error)
     update["counters"] = update.get("counters", counters)
@@ -132,13 +133,13 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
     """Return the model-backed graph nodes built on the given dependencies."""
     llm = deps.llm
 
-    def route(state: AnalystState) -> dict[str, Any]:
+    async def route(state: AnalystState) -> dict[str, Any]:
         """Decide tool and domain for the question."""
         context = RouterContext(has_result=state.prior_result_ref is not None)
 
-        def body(counters: Counters) -> dict[str, Any]:
+        async def body(counters: Counters) -> dict[str, Any]:
             """Call the router and record its decisions."""
-            result = router_mod.route(
+            result = await router_mod.aroute(
                 state.question, context, _lines(state), deps.router_config, deps.backends, counters
             )
             decision = result.decision
@@ -155,13 +156,13 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
                 ),
             }
 
-        return _run(state, "route_tool_and_domain", body)
+        return await _run(state, "route_tool_and_domain", body)
 
-    def escalate(state: AnalystState) -> dict[str, Any]:
+    async def escalate(state: AnalystState) -> dict[str, Any]:
         """Re-decide uncertain routing decisions on Jev."""
         if state.routing is None or state.router_state is None:
             return {"events": stage_event(state, "escalate_to_jev", escalated=False)}
-        updated = router_mod.escalate(
+        updated = await router_mod.aescalate(
             state.routing, state.router_state, deps.router_config, deps.jev
         )
         changed = [r for r in (updated.tool, updated.domain) if r.escalated]
@@ -171,12 +172,12 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
             "events": stage_event(state, "escalate_to_jev", escalated=bool(changed)),
         }
 
-    def extract(state: AnalystState) -> dict[str, Any]:
+    async def extract(state: AnalystState) -> dict[str, Any]:
         """Extract the query intent from the question."""
 
-        def body(counters: Counters) -> dict[str, Any]:
+        async def body(counters: Counters) -> dict[str, Any]:
             """Call intent extraction with the retrieved context and history."""
-            result, record = intent.extract_intent(
+            result, record = await intent.aextract_intent(
                 state.question, state.retrieved, state.prior_plan, llm, counters, state.history
             )
             return {
@@ -185,7 +186,7 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
                 "events": stage_event(state, "extract_query_intent", action=result.action),
             }
 
-        return _run(state, "extract_query_intent", body)
+        return await _run(state, "extract_query_intent", body)
 
     def coverage(state: AnalystState) -> dict[str, Any]:
         """Check whether the catalogue covers the resolved plan."""
@@ -235,7 +236,7 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
             found.append(state.checks.retry_hint)
         return found
 
-    def generate(state: AnalystState) -> dict[str, Any]:
+    async def generate(state: AnalystState) -> dict[str, Any]:
         """Generate SQL for the plan with the hosted model."""
         if state.plan is None:
             return _failed(
@@ -243,10 +244,10 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
             )
         plan = state.plan
 
-        def body(counters: Counters) -> dict[str, Any]:
+        async def body(counters: Counters) -> dict[str, Any]:
             """Call SQL generation, regenerating when an earlier attempt failed."""
             regenerate = counters.sql_generations > 0
-            draft, record = sqlgen.generate_sql(
+            draft, record = await sqlgen.agenerate_sql(
                 plan,
                 deps.schemas(plan),
                 state.retrieved,
@@ -264,9 +265,9 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
                 "events": stage_event(state, "generate_sql_with_hosted_llm", kind=kind),
             }
 
-        return _run(state, "generate_sql_with_hosted_llm", body)
+        return await _run(state, "generate_sql_with_hosted_llm", body)
 
-    def repair(state: AnalystState) -> dict[str, Any]:
+    async def repair(state: AnalystState) -> dict[str, Any]:
         """Repair the last SQL attempt using its error."""
         if state.plan is None or not state.sql:
             return _failed(
@@ -274,11 +275,11 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
             )
         plan, last = state.plan, state.sql[-1]
 
-        def body(counters: Counters) -> dict[str, Any]:
+        async def body(counters: Counters) -> dict[str, Any]:
             """Call SQL repair on the last attempt."""
             draft = SqlDraft(sql=last.sql, statement=last.statement)
             error = last.error or last.error_class
-            fixed, record = sqlgen.repair_sql(
+            fixed, record = await sqlgen.arepair_sql(
                 draft, error, deps.schemas(plan), plan.obs_table, llm, counters
             )
             return {
@@ -288,9 +289,9 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
                 "events": stage_event(state, "bounded_sql_repair"),
             }
 
-        return _run(state, "bounded_sql_repair", body)
+        return await _run(state, "bounded_sql_repair", body)
 
-    def narrate_node(state: AnalystState) -> dict[str, Any]:
+    async def narrate_node(state: AnalystState) -> dict[str, Any]:
         """Narrate the answer from the result and evidence only."""
         if state.evidence is None:
             return _failed(
@@ -298,11 +299,11 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
             )
         evidence = state.evidence
 
-        def body(counters: Counters) -> dict[str, Any]:
+        async def body(counters: Counters) -> dict[str, Any]:
             """Call narration for the next attempt."""
             number = counters.narrations + 1
             standalone = state.intent.standalone_question if state.intent else None
-            result, record = narrate.narrate(
+            result, record = await narrate.anarrate(
                 evidence, hints(state), llm, counters, attempt=number, question=standalone
             )
             return {
@@ -312,9 +313,9 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
                 "events": stage_event(state, "narrate_from_result_only", attempt=number),
             }
 
-        return _run(state, "narrate_from_result_only", body)
+        return await _run(state, "narrate_from_result_only", body)
 
-    def decline(state: AnalystState) -> dict[str, Any]:
+    async def decline(state: AnalystState) -> dict[str, Any]:
         """A decline where no table fits (the router's shortcut, or an intent with `none_fit`):
         a short written reply that says what is covered instead. A message that is not a data
         request, or personal distress, ends as `out_of_scope` and is not logged as a data
@@ -328,7 +329,7 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
         lines = [t.line for t in control_nodes._catalogue().real_tables()]
         asked = (state.intent.standalone_question if state.intent else None) or state.question
         try:
-            reply, record = replies.write_decline(asked, lines, llm, counters)
+            reply, record = await replies.awrite_decline(asked, lines, llm, counters)
         except (LlmError, ValueError) as error:  # keep the fixed decline text
             update = control_nodes.decline_and_log_data_request(state)
             update.update(counters=counters, llm_records=list(getattr(error, "records", [])))
@@ -351,7 +352,7 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
         update.update(counters=counters, llm_records=[record])
         return update
 
-    def describe(state: AnalystState) -> dict[str, Any]:
+    async def describe(state: AnalystState) -> dict[str, Any]:
         """`describe_table`: an answer from the catalogue entries and guidance cards only
         ("What is JJAS?"). The previous turn's table comes first, and the recent history is
         given, so "the categories" refers to the last answer. A message that asks for figures
@@ -378,7 +379,7 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
             update={"catalogue_candidates": [{"dataset_id": i} for i in ids]}
         )
         try:
-            reply, record = replies.write_description(
+            reply, record = await replies.awrite_description(
                 state.question, tables, cards, llm, counters, state.history[-2:]
             )
         except (LlmError, ValueError) as error:
@@ -403,7 +404,7 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
             ),
         }
 
-    def explain(state: AnalystState) -> dict[str, Any]:
+    async def explain(state: AnalystState) -> dict[str, Any]:
         """`explain_result`: an answer about the stored result (its source, query, assumptions
         and caveats) written from the evidence only; a message that asks for new figures
         continues on the query path (smoke run, 19 Nov: "How much did it change between those
@@ -426,7 +427,7 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
         }
         counters = state.counters.model_copy()
         try:
-            reply, record = replies.write_description(
+            reply, record = await replies.awrite_description(
                 state.question, [documentation], [], llm, counters, state.history[-2:]
             )
         except (LlmError, ValueError) as error:
@@ -449,14 +450,14 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
             "events": stage_event(state, "explain_from_evidence", evidence_id=bundle.evidence_id),
         }
 
-    def clarification(state: AnalystState) -> dict[str, Any]:
+    async def clarification(state: AnalystState) -> dict[str, Any]:
         """The control node, with the question text written by the LLM when it can be."""
         update = control_nodes.ask_clarification(state)
         slot = state.plan.unresolved[0] if state.plan and state.plan.unresolved else None
         options = list(slot.options) if slot else []
         counters = state.counters.model_copy()
         try:
-            text, record = clarify.write_clarification(
+            text, record = await clarify.awrite_clarification(
                 state.question,
                 slot.slot if slot else "indicator",
                 options,
@@ -560,7 +561,7 @@ def live_tool_nodes() -> dict[str, NodeFn]:
             database_for=database_for,
         )
     )
-    return tool_nodes
+    return dict(tool_nodes)
 
 
 def live_model_nodes(version: str, variant: str | None = None) -> dict[str, NodeFn]:

@@ -22,6 +22,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from analyst.inference.llm import CallCounter, LlmCallRecord, LlmClient
+from analyst.utils.aio import run_sync
 
 DeclineKind = Literal["not_covered", "not_data", "personal_distress"]
 
@@ -69,7 +70,7 @@ def check_reply(reply: str, sources: str) -> None:
         raise ValueError(f"numbers not in the inputs: {sorted(unknown)[:5]}")
 
 
-def write_decline(
+async def awrite_decline(
     question: str,
     catalogue_lines: Sequence[str],
     llm: LlmClient,
@@ -78,7 +79,7 @@ def write_decline(
     """Write a decline reply with the model."""
     catalogue = list(catalogue_lines)
     sources = question + "\n" + "\n".join(catalogue)
-    reply, record = llm.structured(
+    reply, record = await llm.astructured(
         "decline",
         "decline",
         {"question": question, "catalogue": catalogue},
@@ -90,7 +91,17 @@ def write_decline(
     return reply, record
 
 
-def write_description(
+def write_decline(
+    question: str,
+    catalogue_lines: Sequence[str],
+    llm: LlmClient,
+    counters: CallCounter,
+) -> tuple[DeclineReply, LlmCallRecord]:
+    """Synchronous form of `awrite_decline` (scripts and evaluation runners)."""
+    return run_sync(awrite_decline(question, catalogue_lines, llm, counters))
+
+
+async def awrite_description(
     question: str,
     tables: Sequence[Mapping[str, Any]],
     cards: Sequence[Mapping[str, Any]],
@@ -110,7 +121,7 @@ def write_description(
         if not reply.data_request:  # a hand-over to the query path carries no answer text
             check_reply(reply.answer, sources)
 
-    reply, record = llm.structured(
+    reply, record = await llm.astructured(
         "describe",
         "describe",
         {"question": question, "documentation": documentation, "history": list(history or [])},
@@ -120,3 +131,15 @@ def write_description(
         node="describe_from_metadata",
     )
     return reply, record
+
+
+def write_description(
+    question: str,
+    tables: Sequence[Mapping[str, Any]],
+    cards: Sequence[Mapping[str, Any]],
+    llm: LlmClient,
+    counters: CallCounter,
+    history: Sequence[Mapping[str, Any]] | None = None,
+) -> tuple[DescribeReply, LlmCallRecord]:
+    """Synchronous form of `awrite_description` (scripts and evaluation runners)."""
+    return run_sync(awrite_description(question, tables, cards, llm, counters, history))

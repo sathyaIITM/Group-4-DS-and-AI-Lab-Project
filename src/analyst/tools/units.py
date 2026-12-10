@@ -21,6 +21,8 @@ class ParsedNumber(Contract):
     is_period: bool = False
     # A unit denominator ("per 1,000 live births", "per 100000 population"): not a claim.
     is_reference: bool = False
+    # A mass unit after a scale word ("2.1 lakh tonnes" -> "tonne"), for unit-aware checks.
+    mass_after: str | None = None
 
 
 _UNIT_ALIASES = {
@@ -157,7 +159,8 @@ _NUMBER_RE = re.compile(
     r"(?<![\w.])(?P<number>[+-]?(?:\d{1,3}(?:,\d{3})+(?!\d)|\d{1,3}(?:,\d{2})*,\d{3}|\d+)"
     r"(?:\.\d+)?)"
     r"\s*(?P<unit>%|percent(?:age)?(?:\s+points?)?|pp|crores?|lakhs?|millions?|thousands?|"
-    r"tonnes?|quintals?|qtl|kg|kilograms?|(?:lakh|crore)\s+(?:INR|rupees?)|INR|₹)?",
+    r"tonnes?|quintals?|qtl|kg|kilograms?|(?:lakh|crore)\s+(?:INR|rupees?)|INR|₹)?"
+    r"(?:\s+(?P<mass>tonnes?|quintals?|qtl|kg|kilograms?)\b)?",
     re.IGNORECASE,
 )
 _PERIOD_RE = re.compile(r"\b(?:19|20)\d{2}\s*[-\u2013/]\s*\d{2,4}\b")
@@ -180,9 +183,18 @@ def parse_numbers(text: str) -> list[ParsedNumber]:
         raw = match.group("number")
         # A bare year ("in 2015", "March 2020") is a period, not a measurement.
         is_period = re.fullmatch(r"(?:19|20)\d{2}", raw) is not None and not match.group("unit")
-        is_reference = re.search(r"\bper\s*$", text[: match.start()], re.IGNORECASE) is not None
+        # "per 1,000", and the weight that names a bale unit ("bales of 170 kg", "bales (170 kg)"):
+        # part of the unit's name, not a measurement (R10, 9 Dec).
+        is_reference = (
+            re.search(r"\bper\s*$|\bbales?\s*(?:of|\()\s*$", text[: match.start()], re.IGNORECASE)
+            is not None
+        )
         unit = match.group("unit")
         unit_hint = _unit(unit) if unit else None
+        mass = match.group("mass")
+        mass_after = (
+            _unit(mass) if mass and unit_hint in {"thousand", "lakh", "crore", "million"} else None
+        )
         try:
             parsed = Decimal(raw.replace(",", ""))
         except InvalidOperation:
@@ -196,6 +208,7 @@ def parse_numbers(text: str) -> list[ParsedNumber]:
                     unit_hint=unit_hint,
                     is_period=is_period,
                     is_reference=is_reference,
+                    mass_after=mass_after,
                 ),
             )
         )

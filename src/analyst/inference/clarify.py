@@ -12,6 +12,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 from analyst.inference.llm import CallCounter, LlmCallRecord, LlmClient
+from analyst.utils.aio import run_sync
 
 MAX_CHARS = 300
 _NUMBER = re.compile(r"\d+(?:[.,-]\d+)*")
@@ -98,7 +99,7 @@ def check_question(text: str, question: str, options: list[str], detail: str | N
         raise ValueError(f"numbers {invented} are not in the message or the options")
 
 
-def write_clarification(
+async def awrite_clarification(
     question: str,
     slot: str,
     options: list[str],
@@ -108,7 +109,7 @@ def write_clarification(
 ) -> tuple[str, LlmCallRecord]:
     """Write a clarification question for a missing slot with the model. ``detail`` is the
     plain word for the slot (`slot_detail`); the question must name it."""
-    reply, record = llm.structured(
+    reply, record = await llm.astructured(
         "clarify",
         "clarify",
         {"question": question, "slot": detail or slot, "options": options},
@@ -118,3 +119,15 @@ def write_clarification(
         node="ask_clarification",
     )
     return reply.question.strip(), record
+
+
+def write_clarification(
+    question: str,
+    slot: str,
+    options: list[str],
+    llm: LlmClient,
+    counters: CallCounter,
+    detail: str | None = None,
+) -> tuple[str, LlmCallRecord]:
+    """Synchronous form of `awrite_clarification` (scripts and evaluation runners)."""
+    return run_sync(awrite_clarification(question, slot, options, llm, counters, detail))

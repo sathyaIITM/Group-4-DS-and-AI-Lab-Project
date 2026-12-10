@@ -8,6 +8,8 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from functools import cache
+from pathlib import Path
 from typing import Any, Literal, get_args
 
 from analyst.agents.context import indicators_of
@@ -15,10 +17,14 @@ from analyst.agents.events import stage_event
 from analyst.agents.state import AnalystState
 from analyst.contracts import (
     Assumption,
+    CellRef,
+    ConfidenceResult,
     DerivedValue,
     InterpretationPlan,
+    NumberCheck,
     QueryIntent,
     UnresolvedSlot,
+    VerificationResult,
 )
 from analyst.contracts.common import PeriodType
 from analyst.tools.calc import (
@@ -31,8 +37,28 @@ from analyst.tools.calc import (
     share,
 )
 from analyst.tools.checks import NOT_IN_RESULT, run_result_checks, verify_numbers
+from analyst.tools.claims import check_claims
 from analyst.tools.codelists import codelist
-from analyst.tools.periods import is_now_mention, now_phrase
+from analyst.tools.confidence import (
+    BadgeInputs,
+    asks_for_change,
+    asks_for_ranking,
+    assign_badge,
+    badge_probability,
+    flagged_row_count,
+    lowest_probability,
+    states_direction,
+)
+from analyst.tools.numbers import Evidence
+from analyst.tools.periods import (
+    is_now_mention,
+    july_june_table,
+    now_phrase,
+    other_year_convention,
+    overlapping_july_june_years,
+    year_earlier,
+)
+from analyst.tools.reference_data import match_region
 from analyst.tools.resolve import resolve_plan, total_value
 from analyst.tools.sql_runner import ReadOnlyDatabase, SqlRejectedError, SqlTimeoutError, check_sql
 
@@ -337,6 +363,128 @@ def _descriptors(state: AnalystState, catalogue: Mapping[str, Mapping[str, Any]]
     return texts
 
 
+def _row_unit(
+    state: AnalystState, row: list[Any], names: list[str], units: Mapping[str, str]
+) -> str | None:
+    """The catalogue unit of a result row: its ``unit`` column, its indicator's unit, or the
+    plan's only indicator."""
+    if "unit" in names and isinstance(row[names.index("unit")], str):
+        return str(row[names.index("unit")])
+    if "indicator_id" in names:
+        return units.get(str(row[names.index("indicator_id")]))
+    if state.plan is not None and len(state.plan.indicators) == 1:
+        indicator = state.plan.indicators[0].indicator_id
+        return units.get(indicator) or state.plan.indicators[0].unit or None
+    return None
+
+
+def number_evidence(
+    state: AnalystState, catalogue: Mapping[str, Mapping[str, Any]]
+) -> list[Evidence]:
+    """Every number the narration may state: numeric result cells (with row, column and unit)
+    and derived values (with their id and input cells)."""
+    if state.result is None:
+        return []
+    names = [column.name for column in state.result.columns]
+    table = catalogue.get(state.plan.dataset_id, {}) if state.plan is not None else {}
+    units: Mapping[str, str] = table.get("indicator_units") or {}
+    evidence: list[Evidence] = []
+    for row_index, row in enumerate(state.result.rows):
+        unit = _row_unit(state, row, names, units)
+        for column_index, value in enumerate(row):
+            if isinstance(value, int | float) and not isinstance(value, bool):
+                evidence.append(
+                    Evidence(
+                        Decimal(str(value)),
+                        "cell",
+                        cell=CellRef(row=row_index, column=names[column_index]),
+                        unit=unit,
+                    )
+                )
+    for item in state.derived:
+        if item.output is not None:
+            evidence.append(
+                Evidence(
+                    item.output,
+                    "derived",
+                    derived_id=item.id,
+                    formula=item.op,
+                    inputs=tuple(item.inputs),
+                    unit=item.unit or None,
+                )
+            )
+    return evidence
+
+
+def _measure_columns(state: AnalystState) -> set[str]:
+    """The measure column of the result (for recomputed changes and shares), if there is one."""
+    if state.result is None or state.plan is None:
+        return set()
+    index = _value_column(state)
+    return {state.result.columns[index].name} if index is not None else set()
+
+
+def _plan_states(state: AnalystState) -> list[str]:
+    """States in the codes of planned districts and markets ("district:rajasthan/pratapgarh")."""
+    if state.plan is None:
+        return []
+    out = []
+    for place in state.plan.places:
+        _, _, path = place.code.partition(":")
+        if "/" in path:
+            out.append(path.split("/", 1)[0].replace("_", " "))
+    return out
+
+
+def _coverage_ranges(state: AnalystState, deps: ToolNodeDependencies) -> list[str]:
+    """The table's coverage as "1901-2017", which an answer may quote when naming the table."""
+    if state.plan is None:
+        return []
+    table = deps.catalogue.get(state.plan.dataset_id) or {}
+    start, end = str(table.get("coverage_start", ""))[:4], str(table.get("coverage_end", ""))[:4]
+    return [f"{start}-{end}"] if start and end else []
+
+
+def badge_inputs(state: AnalystState) -> BadgeInputs:
+    """The facts of the confidence badge, read from the state of an answered turn."""
+    verification = state.verification
+    columns = [column.name for column in state.result.columns] if state.result else []
+    plan = state.plan
+    assumptions = len(plan.assumptions) if plan else 0
+    if plan is not None:
+        assumptions += sum(1 for period in plan.periods if period.default_applied)
+    check_caveats = (
+        sum(1 for outcome in state.checks.outcomes if outcome.failure_class == "caveat")
+        if state.checks
+        else 0
+    )
+    return BadgeInputs(
+        numbers_traced=bool(state.number_check and state.number_check.passed),
+        claims_supported=verification.claims_supported if verification else None,
+        intent_aligned=verification.intent_aligned if verification else None,
+        flagged_rows=flagged_row_count(columns, state.result.rows if state.result else []),
+        check_caveats=check_caveats,
+        assumptions=assumptions,
+        lowest_decision_probability=lowest_probability(
+            [{"probabilities": record.probabilities} for record in state.decision_log]
+        ),
+        change_unanswered=asks_for_change(state.question or "")
+        and not states_direction(state.narration[-1].text if state.narration else "")
+        and not any(
+            t.matched and t.source in {"derived", "recomputed"}
+            for t in (state.number_check.trace if state.number_check else [])
+        ),
+        follow_up=bool(state.intent and state.intent.follow_up),
+        ranking_single_row=asks_for_ranking(state.question or "")
+        and state.result is not None
+        and len(state.result.rows) <= 1,
+    )
+
+
+# Versions in which the claim and intent check runs (v3 and v4 keep the stub, which skips it, so
+# their Milestone 5 results stay comparable).
+CLAIM_CHECK_VERSIONS = frozenset({"v5", "v6"})
+
 PERIOD_TYPE_NAMES = set(get_args(PeriodType))
 
 
@@ -355,6 +503,73 @@ def _period_options(
         for slot in plan.unresolved
     ]
     return plan.model_copy(update={"unresolved": slots}) if slots != plan.unresolved else plan
+
+
+def _other_year_convention(
+    plan: InterpretationPlan, question: str, table: Mapping[str, Any]
+) -> InterpretationPlan:
+    """Rule E10 on the user's own words: an April-March or January-December year asked of a
+    July-June table is a clarification, also when the intent step wrote the period as a survey
+    year ("FY 2020-21" copied as "2020-21"; M5 test, Assam). A reply to a clarification is not
+    asked again."""
+    if "Clarification asked:" in question or any(u.slot == "period" for u in plan.unresolved):
+        return plan
+    types = {str(t) for t in table.get("period_types", [])}
+    if not july_june_table(types, table.get("period_start_month")):
+        return plan
+    convention = other_year_convention(question)
+    survey = [w for w in plan.periods if w.type in {"survey_year", "agri_year"}]
+    if convention is None or not survey:
+        return plan
+    slot = UnresolvedSlot(
+        slot="period",
+        mention=survey[0].requested,
+        options=overlapping_july_june_years(convention),
+    )
+    return plan.model_copy(
+        update={
+            "periods": [w for w in plan.periods if w not in survey],
+            "unresolved": [*plan.unresolved, slot],
+        }
+    )
+
+
+_PERIOD_KEYS = ("period", "month", "year", "at")
+
+
+def _year_on_year_base(intent: QueryIntent) -> QueryIntent:
+    """Year-on-year inflation names one period ("inflation in October 2022"); the index of the
+    same period a year earlier is its base (MoSPI's definition). The base period is added to the
+    periods the query reads and both inputs are named, so the derivation is computed from two
+    result cells (R10, 9 Dec: the query read October 2022 only and the check failed)."""
+    derivations = []
+    added: list[str] = []
+    for request in intent.derivations:
+        args = dict(request.args)
+        if request.op != "inflation_from_index" or (
+            _first(args, _PREVIOUS_KEYS) is not None and _first(args, _CURRENT_KEYS) is not None
+        ):
+            derivations.append(request)
+            continue
+        current = _first(args, _CURRENT_KEYS) or _first(args, _PERIOD_KEYS)
+        if current is None and len(intent.period_mentions) == 1:
+            current = intent.period_mentions[0]
+        base = year_earlier(current) if current else None
+        if current is None or base is None:
+            derivations.append(request)
+            continue
+        args.update({"from_period": base, "to_period": current})
+        derivations.append(request.model_copy(update={"args": args}))
+        if base not in intent.period_mentions and base not in added:
+            added.append(base)
+    if not added and derivations == list(intent.derivations):
+        return intent
+    return intent.model_copy(
+        update={
+            "derivations": derivations,
+            "period_mentions": [*intent.period_mentions, *added],
+        }
+    )
 
 
 SINGLE_PLACE_OPERATIONS = {"lookup", "change", "trend", "share"}
@@ -452,6 +667,57 @@ def _rainfall(table: Mapping[str, Any]) -> bool:
     )
 
 
+@cache
+def _state_names() -> tuple[str, ...]:
+    """State and UT names of `configs/reference/states.csv`."""
+    path = Path("configs/reference/states.csv")
+    if not path.exists():
+        return ()
+    rows = path.read_text(encoding="utf-8").splitlines()[1:]
+    return tuple(row.rsplit(",", 1)[0].strip() for row in rows if row.strip())
+
+
+def _named(name: str, text: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", text.casefold()) is not None
+
+
+def _places_from_question(intent: QueryIntent, question: str) -> QueryIntent:
+    """Places the question names that the intent step left out (R10 fixes, 9 Dec):
+
+    - a region with a fixed list ("the Hindi-speaking States") is added as a place mention, and
+      a clarification that asked for a place becomes an answer (rule D6d);
+    - the one State named next to a district or market ("Aurangabad district in Bihar") is added
+      as its qualifier ("Aurangabad, Bihar"), so a shared district name is not asked (rule S2).
+    """
+    mentions = list(intent.place_mentions)
+    update: dict[str, Any] = {}
+    region = match_region(question)
+    if (
+        region is not None
+        and region.region is not None
+        and not any(match_region(m) for m in mentions)
+    ):
+        mentions.append(region.region.name)
+        if intent.action == "clarify" and intent.missing_slot == "place":
+            update.update({"action": "answer", "missing_slot": None, "reason": None})
+    states = {name.casefold() for name in _state_names()}
+    extra = [
+        name
+        for name in _state_names()
+        if _named(name, question) and not any(_named(name, m) for m in mentions)
+    ]
+    if len(extra) == 1:
+        mentions = [
+            f"{m}, {extra[0]}"
+            if "," not in m and m.casefold() not in states and not match_region(m)
+            else m
+            for m in mentions
+        ]
+    if mentions != list(intent.place_mentions):
+        update["place_mentions"] = mentions
+    return intent.model_copy(update=update) if update else intent
+
+
 def review_intent(
     intent: QueryIntent, table: Mapping[str, Any] | None, question: str
 ) -> QueryIntent:
@@ -463,10 +729,31 @@ def review_intent(
     - "now", "currently", "latest" on a statistical table ask for the latest published period,
       stated (rule D1b). Only today's weather and forecasts stay declined (rule E6).
     """
-    if intent.action != "decline" or table is None:
+    if table is None:
+        return intent
+    intent = _places_from_question(intent, question)
+    reason = (intent.reason or "").casefold()
+    if (
+        intent.action == "clarify"
+        and intent.missing_slot == "place"
+        and intent.place_mentions
+        and any(mention.casefold() in reason for mention in intent.place_mentions)
+    ):
+        # "Chandigarh is not a meteorological sub-division" (R10 fixes, 9 Dec): the resolver
+        # maps the place or asks (rules D6, S3); the intent step does not decide it.
+        return intent.model_copy(update={"action": "answer", "missing_slot": None, "reason": None})
+    if intent.action != "decline":
         return intent
     if intent.missing_slot == "category":
         return intent.model_copy(update={"action": "clarify"})
+    declined_over_place = intent.missing_slot is None and any(
+        mention.casefold() in reason for mention in intent.place_mentions
+    )  # "Uttar Pradesh is not a meteorological sub-division" (R10, 9 Dec)
+    if (intent.missing_slot == "place" or declined_over_place) and intent.place_mentions:
+        # Milestone 6, B1: a place the intent step could not find ("Delhi" on the sub-division
+        # table, "UP", "the five southern States") is left to the resolver, which maps it or
+        # asks (rules D6, D6c, D6d, S3). The intent step does not decide coverage of a place.
+        return intent.model_copy(update={"action": "answer", "missing_slot": None, "reason": None})
     if intent.missing_slot == "period" and not _rainfall(table):
         mentions = list(intent.period_mentions)
         phrase = now_phrase(question)
@@ -713,6 +1000,7 @@ def make_tool_nodes(deps: ToolNodeDependencies) -> dict[str, NodeFn]:
         intent: QueryIntent, state: AnalystState, table: Mapping[str, Any]
     ) -> InterpretationPlan:
         """The plan of one intent: resolution, follow-up inheritance and the slot rules."""
+        intent = _year_on_year_base(intent)
         db = deps.database_for(intent.dataset_id)
         try:
             plan = resolve_plan(
@@ -725,9 +1013,19 @@ def make_tool_nodes(deps: ToolNodeDependencies) -> dict[str, NodeFn]:
             )
         finally:
             db.close()
+        for request in intent.derivations:
+            if request.op == "inflation_from_index" and "from_period" in request.args:
+                text = (
+                    f"Year-on-year inflation: the index for {request.args['to_period']} is "
+                    f"compared with the index for {request.args['from_period']}."
+                )
+                plan = plan.model_copy(
+                    update={"assumptions": [*plan.assumptions, Assumption(code="YOY", text=text)]}
+                )
         if state.prior_plan is not None:
             plan = inherit_from_prior(plan, intent, state.prior_plan, table)
         plan = _period_options(plan, intent, table, deps)
+        plan = _other_year_convention(plan, state.question, table)
         plan = _missing_measure_category(plan, intent, table)
         plan = _missing_place(plan, intent, table)
         plan = _ambiguous_category(plan, intent, table, deps)
@@ -991,15 +1289,11 @@ def make_tool_nodes(deps: ToolNodeDependencies) -> dict[str, NodeFn]:
                     detail="missing narration or result",
                 )
             }
-        numeric: list[Any] = [
-            value
-            for row in state.result.rows
-            for value in row
-            if isinstance(value, int | float) and not isinstance(value, bool)
-        ]
-        numeric.extend(item.output for item in state.derived if item.output is not None)
         report = verify_numbers(
-            state.narration[-1].text, numeric, descriptors=_descriptors(state, deps.catalogue)
+            state.narration[-1].text,
+            number_evidence(state, deps.catalogue),
+            descriptors=_descriptors(state, deps.catalogue),
+            recompute_columns=_measure_columns(state),
         )
         return {
             "number_check": report,
@@ -1011,7 +1305,87 @@ def make_tool_nodes(deps: ToolNodeDependencies) -> dict[str, NodeFn]:
             ),
         }
 
+    def claim_check(state: AnalystState) -> dict[str, Any]:
+        """Check superlatives, directions, comparisons, places and periods of the narration
+        against the result and the plan (v5 onwards; earlier versions skip, as before)."""
+        numbers = state.number_check or NumberCheck(
+            passed=True, matched=[], unmatched=[], unit_or_direction_errors=[]
+        )
+        if state.config.version not in CLAIM_CHECK_VERSIONS:
+            skipped = VerificationResult(
+                numbers=numbers,
+                claims_supported=None,
+                unsupported_claims=[],
+                intent_aligned=None,
+                misaligned_slots=[],
+                score=None,
+                skipped_reason="version",
+            )
+            return {
+                "verification": skipped,
+                "events": stage_event(state, "verify_claim_support_and_intent", skipped="version"),
+            }
+        if not state.narration or state.result is None or state.plan is None:
+            return {
+                "events": stage_event(
+                    state, "verify_claim_support_and_intent", "failure", detail="missing inputs"
+                )
+            }
+        report = check_claims(
+            state.narration[-1].text,
+            [column.name for column in state.result.columns],
+            state.result.rows,
+            plan_places=[place.name for place in state.plan.places],
+            plan_periods=[(period.start, period.end) for period in state.plan.periods],
+            descriptors=[*_descriptors(state, deps.catalogue), *_coverage_ranges(state, deps)],
+            plan_states=_plan_states(state),
+        )
+        verification = VerificationResult(
+            numbers=numbers,
+            claims_supported=report.claims_supported,
+            unsupported_claims=report.unsupported_claims,
+            intent_aligned=report.intent_aligned,
+            misaligned_slots=report.misaligned_slots,
+            score=report.score,
+            skipped_reason=None,
+        )
+        return {
+            "verification": verification,
+            "events": stage_event(
+                state,
+                "verify_claim_support_and_intent",
+                supported=report.claims_supported,
+                aligned=report.intent_aligned,
+                decided=report.decided,
+            ),
+        }
+
+    def confidence(state: AnalystState) -> dict[str, Any]:
+        """Assign the confidence badge from the checks, the data flags, the assumptions and the
+        routing confidences (v5 onwards; earlier versions keep "not verified", as before)."""
+        if state.config.version not in CLAIM_CHECK_VERSIONS:
+            result = ConfidenceResult(probability=None, badge="not_verified", inputs={})
+            return {
+                "confidence": result,
+                "events": stage_event(state, "calibrate_end_to_end_confidence", skipped="version"),
+            }
+        inputs = badge_inputs(state)
+        badge, reasons = assign_badge(inputs)
+        result = ConfidenceResult(
+            probability=badge_probability(badge),
+            badge=badge,
+            inputs={k: float(v) for k, v in inputs.as_dict().items() if v is not None},
+        )
+        return {
+            "confidence": result,
+            "events": stage_event(
+                state, "calibrate_end_to_end_confidence", badge=badge, reasons="; ".join(reasons)
+            ),
+        }
+
     return {
+        "calibrate_end_to_end_confidence": confidence,
+        "verify_claim_support_and_intent": claim_check,
         "resolve_places_periods_units": resolve,
         "validate_sql_with_sqlglot": validate_sql,
         "execute_read_only_duckdb": execute_sql,

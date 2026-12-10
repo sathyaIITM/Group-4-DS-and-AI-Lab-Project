@@ -139,6 +139,14 @@ def test_older_intents_without_follow_up_keep_carrying_over() -> None:
             {"type": "survey_year", "start": "2019-07-01", "end": "2020-06-30"},
             "July-June survey year, July 2019 to June 2020",
         ),
+        (
+            {"type": "survey_year", "label": "2022-23", "start": "2022-04-01", "end": "2023-03-31"},
+            "fiscal year 2022-23 (April 2022 to March 2023)",
+        ),
+        (
+            {"type": "survey_year", "label": "2021-22", "start": "2021-07-01", "end": "2022-06-30"},
+            "July-June survey year 2021-22 (July 2021 to June 2022)",
+        ),
         ({"type": "month", "start": "2023-01-01", "end": "2023-01-31"}, None),
     ],
 )

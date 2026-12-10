@@ -75,6 +75,9 @@ CREATE TABLE IF NOT EXISTS artifacts (
 CREATE TABLE IF NOT EXISTS evidence (
  evidence_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, bundle TEXT NOT NULL, created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS provenance (
+ run_id TEXT PRIMARY KEY, report_id TEXT, report TEXT NOT NULL, gaps INTEGER
+);
 CREATE TABLE IF NOT EXISTS data_requests (
  run_id TEXT NOT NULL, question TEXT, missing TEXT, pointers TEXT, at TEXT
 );
@@ -358,6 +361,16 @@ class RunLogger:
                         run_id,
                         evidence.model_dump_json(),
                         evidence.created_at.isoformat(),
+                    ),
+                )
+            if state.provenance is not None:
+                db.execute(
+                    "INSERT OR REPLACE INTO provenance VALUES (?,?,?,?)",
+                    (
+                        run_id,
+                        state.provenance.report_id,
+                        state.provenance.model_dump_json(),
+                        len(state.provenance.gaps),
                     ),
                 )
             if state.outcome == "declined":

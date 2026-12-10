@@ -23,6 +23,7 @@ from pydantic import BaseModel
 from analyst.contracts.intent import QueryIntent
 from analyst.inference.llm import CallCounter, LlmCallRecord, LlmClient
 from analyst.inference.prompts import PromptRegistry
+from analyst.utils.aio import run_sync
 
 NONE_FIT = "none_fit"
 TABLE_FIELDS = (
@@ -160,7 +161,7 @@ def _checked_pointer(intent: QueryIntent, retrieved: Mapping[str, Any]) -> Query
     return intent.model_copy(update={"catalogue_dataset_id": None})
 
 
-def extract_intent(
+async def aextract_intent(
     question: str,
     retrieved: Mapping[str, Any],
     prior_plan: BaseModel | Mapping[str, Any] | None,
@@ -179,7 +180,7 @@ def extract_intent(
     }
     if "history" in (getattr(llm, "registry", None) or PromptRegistry()).get("intent").inputs:
         variables["history"] = history or []  # intent v7: the last turns, oldest first
-    parsed, record = llm.structured(
+    parsed, record = await llm.astructured(
         "intent",
         "intent",
         variables,
@@ -189,3 +190,15 @@ def extract_intent(
         node="extract_query_intent",
     )
     return _tidy(parsed, retrieved), record
+
+
+def extract_intent(
+    question: str,
+    retrieved: Mapping[str, Any],
+    prior_plan: BaseModel | Mapping[str, Any] | None,
+    llm: LlmClient,
+    counters: CallCounter,
+    history: list[dict[str, Any]] | None = None,
+) -> tuple[QueryIntent, LlmCallRecord]:
+    """Synchronous form of `aextract_intent` (scripts and evaluation runners)."""
+    return run_sync(aextract_intent(question, retrieved, prior_plan, llm, counters, history))

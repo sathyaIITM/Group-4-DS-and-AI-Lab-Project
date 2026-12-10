@@ -1,0 +1,101 @@
+[
+  {
+    "run": "m5_dev_v2_r1.jsonl",
+    "released_answers": 51,
+    "with_a_decided_check": 51,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  },
+  {
+    "run": "m5_test_v2_r1.jsonl",
+    "released_answers": 48,
+    "with_a_decided_check": 48,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  },
+  {
+    "run": "m5_test_t1_v2_r1.jsonl",
+    "released_answers": 21,
+    "with_a_decided_check": 21,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  },
+  {
+    "run": "m5_test_v3_r1.jsonl",
+    "released_answers": 54,
+    "with_a_decided_check": 54,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  },
+  {
+    "run": "m5_test_t1_v3_r1.jsonl",
+    "released_answers": 22,
+    "with_a_decided_check": 22,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  },
+  {
+    "run": "m5_test_v3_r2.jsonl",
+    "released_answers": 56,
+    "with_a_decided_check": 56,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  },
+  {
+    "run": "m5_test_t1_v3_r2.jsonl",
+    "released_answers": 23,
+    "with_a_decided_check": 23,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  },
+  {
+    "run": "m5_test_v4_r1.jsonl",
+    "released_answers": 55,
+    "with_a_decided_check": 55,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  },
+  {
+    "run": "m5_test_t1_v4_r1.jsonl",
+    "released_answers": 20,
+    "with_a_decided_check": 20,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  },
+  {
+    "run": "m5_test_v4_r2.jsonl",
+    "released_answers": 56,
+    "with_a_decided_check": 56,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  },
+  {
+    "run": "m5_test_t1_v4_r2.jsonl",
+    "released_answers": 21,
+    "with_a_decided_check": 21,
+    "claims_supported": 1.0,
+    "intent_aligned": 1.0,
+    "supported_and_aligned": 1.0,
+    "failing": []
+  }
+]

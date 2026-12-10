@@ -275,3 +275,31 @@ def test_scorer_v2_finds_a_place_and_category_entity_and_named_tables(
     assert e2e_eval._case_success(case) and e2e_eval._case_success(search)
     wrong = dict(case, expected_entities=["Bihar Total"])
     assert not e2e_eval._case_success(wrong)
+
+
+def test_the_vm_token_comes_from_the_metadata_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    from analyst.inference import llm
+
+    seen: list[str] = []
+
+    class Reply:
+        def __enter__(self) -> Reply:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return b'{"access_token": "vm-token", "expires_in": 3599}'
+
+    def urlopen(request, timeout):
+        seen.append(request.get_header("Metadata-flavor"))
+        return Reply()
+
+    monkeypatch.setenv("VERTEX_TOKEN_SOURCE", "metadata")
+    monkeypatch.setattr(llm.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(llm, "_fetch_gcloud_token", lambda: pytest.fail("gcloud was called"))
+    llm.clear_token()
+    assert llm.gcloud_token() == "vm-token"
+    assert seen == ["Google"]
+    llm.clear_token()

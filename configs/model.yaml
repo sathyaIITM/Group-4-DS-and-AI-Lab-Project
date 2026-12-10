@@ -122,3 +122,9 @@ embedding:
 prompt_pins:
   v3: {intent: intent_gepa.v1}   # GEPA run of 26 Nov 2026, outputs/reports/gepa_v3.json (val 0.812 -> 0.899)
   v4: {intent: intent_gepa.v1}
+  # Milestone 6: v5 and v6 use the GEPA intent prompt with an action decision order added by hand
+  # (v3: rule 1; a missing group or period convention is a clarification, coverage is checked by
+  # code). v2 (rule 8 appended) was used in the R10 development run of 9 Dec and was not followed
+  # by the model. Not re-optimised with GEPA.
+  v5: {intent: intent_gepa.v3}
+  v6: {intent: intent_gepa.v3}
