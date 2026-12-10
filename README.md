@@ -180,6 +180,7 @@ Sources, units and quirks of each table: [docs/specs/candidate_tables.md](docs/s
 | Abstention precision (O4) | 0.683 | 0.690 | **0.847** (two of three runs at least 0.85) | 0.85 |
 | Confidence badge ECE (O3), test / held-out | - | - | 0.067 / 0.033 | 0.10 |
 | Claim support, chart appropriateness (rule checks) | - | - | 1.000 / 1.000 | 0.95 / 0.90 |
+| Claim support, chart appropriateness (two human raters, 50 answers) | - | - | 0.95 / 0.98 | 0.95 / 0.90 |
 | Deployed latency: first event p95, turn p95 | - | - | 0.97 s, 10.7 s | 1.5 s, 20 s |
 
 - v5 against v4: +0.132 (McNemar p = 0.016); against v3: +0.124 (p = 0.0009).
