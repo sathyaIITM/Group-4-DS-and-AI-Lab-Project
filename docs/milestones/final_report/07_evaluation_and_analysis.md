@@ -52,19 +52,19 @@ between runs for 12 per cent of items (17 per cent at `m6-freeze-3`).
 
 ### 7.3 Error categories
 
-| Category (mean per run, 140 items) | v5 `m6-freeze-3` | v5 `m6-freeze-4` |
-| --- | --- | --- |
-| Correct | 109.3 | 114.0 |
-| Incorrect answer | 9.3 | 11.3 |
-| Unnecessary decline | 8.7 | 2.7 |
-| Unnecessary clarification | 2.7 | 4.0 |
-| Wrong clarification | 2.0 | 1.7 |
-| Missed decline | 1.3 | 3.3 |
-| Abstained | 2.0 | 0.0 |
-| Wrong route | 0.7 | 0.0 |
-| System failure | 4.0 | 3.0 |
+| Category (mean per run, 140 items) | M5 v4 (2 runs) | v5 `m6-freeze-3` | v5 `m6-freeze-4` |
+| --- | --- | --- | --- |
+| Correct | 95.5 | 109.3 | 114.0 |
+| Incorrect answer | 16.5 | 9.3 | 11.3 |
+| Unnecessary decline | 8.5 | 8.7 | 2.7 |
+| Unnecessary clarification | 9.0 | 2.7 | 4.0 |
+| Wrong clarification | 2.5 | 2.0 | 1.7 |
+| Missed decline | 0.0 | 1.3 | 3.3 |
+| Abstained | 3.0 | 2.0 | 0.0 |
+| Wrong route | 0.0 | 0.7 | 0.0 |
+| System failure | 5.0 | 4.0 | 3.0 |
 
-The fixes removed most unnecessary declines and every deadline abstention. Part of the questions
+Against Milestone 5 (v4, the version the review assessed), the final version has 18.5 more correct items a run, 5.2 fewer incorrect answers, 5.8 fewer unnecessary declines and 5.0 fewer unnecessary clarifications; Milestone 5 counts: `outputs/reports/m6_test/m5_test_error_categories.md`. Between the two M6 freezes, the fixes removed most unnecessary declines and every deadline abstention. Part of the questions
 the agent now attempts instead of declining are answered wrongly or asked about, so incorrect
 answers, unnecessary clarifications and missed declines rose; the net gain is 4.7 correct items a
 run. Per-run counts: `outputs/reports/m6_test/m6f4_split_error_categories.md`.
@@ -174,6 +174,19 @@ cotton answer that does not name the crop, and an ambiguous district (two Aurang
 agent asked about the measure instead of the place, consistent with Section 7.7.
 
 ### 7.9 What improved, and what remains
+
+**Response to the Milestone 5 review.**
+
+| # | Review point | Response in Milestone 6 | Measured effect | Section |
+| --- | --- | --- | --- | --- |
+| 1 | Overall gain limited (68-70%); Kev no clear gain over GEPA | v5: number trace, claim check, reference data, abstention fixes; three runs per version and paired tests | Success 0.814 (v3 0.690, v4 0.682); +0.124 over v3 (p = 0.0009), +0.132 over v4 (p = 0.016); 0.829 on held-out items. Kev matches Jev on the domain decision (0.975 against 0.970), it does not add accuracy | 6.3, 7.2 |
+| 2 | Unnecessary declines and clarifications | Places, periods and slots resolved before the coverage decision; decline only after resolution fails | Unnecessary declines 8.5 to 2.7 a run; unnecessary clarifications 9.0 to 4.0 | 5, 7.3, 7.4 |
+| 3 | Abbreviations, regions, place mappings; missing period or group taken as unavailable | Reference files for abbreviations, regions and aliases (rules D6c, D6d); a missing year convention or group is a clarification (E10); 42 development items, one group per failure class; tests | Included in the counts of row 2; development items `e2e-501`-`542` | 5 |
+| 4 | Units (bales) and derived values (inflation) not verified | Number trace with unit conversion (bales, quintals, tonnes, lakh, crore) and recomputed changes, differences and shares; tests | Claim and number check: 1.000 of released answers supported in each run | 5, 6.5, 7.5 |
+| 5 | Unmet objectives: abstention precision, calibration on hard cases, p95 latency | Objectives table with status; abstention-precision fixes; asynchronous model calls and a run deadline | O4 0.847 (partly met: two of three runs and the held-out set at least 0.85); O5 met when deployed (p95 10.7 s); calibration on hard cases not re-done (stated as a limitation) | 6.3, 7.4, 7.5, 8.3 |
+| 6 | Human evaluation preliminary (30 answers) | 50 answers of the final run, stratified by outcome and domain, two independent raters, Cohen's kappa | Accuracy 1.74 of 2 (kappa 0.45); claim support 0.95; chart appropriateness 0.98 | 7.8 |
+| 7 | Claim support, chart appropriateness, verification deferred | Built and measured in v5 | O2 met (0.95 human, 1.000 rule check); O8 met (0.98 human, 1.000 rubric) | 7.5, 7.8 |
+
 
 The final version answers 81 per cent of the frozen test items correctly (0.814, against 0.690 for
 the best earlier version measured in the same way), and 83 per cent of the held-out items written

@@ -15,6 +15,7 @@ text must be written (query intent, SQL, narration, clarifying questions).
 
 - [Status](#status)
 - [Quick start](#quick-start)
+- [Key features](#key-features)
 - [Problem and users](#problem-and-users)
 - [Architecture](#architecture)
 - [Models](#models)
@@ -64,6 +65,24 @@ AGENT_LLM=stub AGENT_VERSION=v5 uvicorn app.api.main:app --port 8000   # open ht
 Live mode (Gemini on Vertex AI, about USD 0.02 a question), the Docker Compose stack and the cloud
 deployment are described in [`deployment/README.md`](deployment/README.md); the API in
 [`docs/api_doc.md`](docs/api_doc.md) and the user guide in [`docs/user_guide.md`](docs/user_guide.md).
+
+## Key features
+
+- **Answers with a checked figure.** Plain-English questions over 14 frozen data.gov.in tables;
+  every figure comes from read-only SQL on a versioned table, and every stated number is traced
+  to a result cell or a value recomputed in code before release.
+- **Evidence and Data Provenance Report with every answer:** source and version, indicator, place
+  and period, filters and calculations, the query and its result, the comparison set for
+  rankings, quality flags, missing data and the number trace (JSON and Markdown).
+- **Asks or declines instead of guessing:** resolves State abbreviations, regions, place aliases,
+  periods and units (bales, quintals, lakh, crore) first, then asks for a missing detail or
+  declines what the catalogue cannot answer.
+- **Calibrated decision models:** Kev-0.8B fine-tuned with LoRA for the domain decision, with a
+  cascade to a hosted model when unsure.
+- **Confidence label with reasons**, charts chosen by rules, input guardrails, rate limits.
+- **Deployed web app and REST API** (`/ask`, `/stream`, `/status`) with CI/CD to Google Cloud.
+- **Reproducible evaluation:** frozen test items with validated gold, three error categories
+  reported separately, and one command that re-scores every reported result.
 
 ## Problem and users
 
@@ -306,7 +325,10 @@ gives the same figures and calls no model.
 serving uses [scripts/serve_kev.sh](scripts/serve_kev.sh) and scoring
 `scripts/score_kev_run.sh <run>`. The protocol is
 [docs/specs/kev_training_protocol.md](docs/specs/kev_training_protocol.md), and every command
-with its output is listed in report Appendix A. Weights are not in git; run records are in
+with its output is listed in report Appendix A. The served checkpoint is in the repository at
+[models/checkpoints/ep3_s2/](models/checkpoints/ep3_s2/) (LoRA adapter, pointer head, tokenizer,
+training configuration and metrics; base model `jaredpalmer/kev-0.8b` is downloaded from Hugging
+Face at its pinned revision on first use); other run weights are not in git. Run records are in
 [outputs/reports/kev_runs/](outputs/reports/kev_runs/) and [models/registry.json](models/registry.json).
 
 ## Reproducing the results
@@ -374,7 +396,7 @@ How the course's recommended structure maps onto this repository:
 | `src/` (model and pipeline code) | `src/analyst/` | Package `analyst` (layout below) |
 | `notebooks/` | `notebooks/` | EDA, Kev and Laya training notebooks |
 | `data/` (structure, links or samples) | `data/` | Evaluation sets, splits, labels and samples; the published tables (`data/processed/`) are built by `scripts/run_pipeline.py` or unzipped from the frozen data release |
-| `models/` (saved models or weights) | `models/` | Run registry; checkpoints are not tracked (Kev `ep3_s2` is kept by the team) |
+| `models/` (saved models or weights) | `models/` | Run registry; the served Kev checkpoint `models/checkpoints/ep3_s2/` (LoRA adapter and pointer head, 66 MB, Apache-2.0); other checkpoints are not tracked |
 | `docs/` (overview, technical doc, user guide, API doc, licences) | `docs/` | `overview.md`, `technical_doc.md`, `user_guide.md`, `api_doc.md`, `LICENSES.md` |
 | `requirements.txt`, `README.md`, `LICENSE` | Repository root | `requirements.txt` holds the runtime pins; `requirements.lock.txt` the full evaluated environment |
 | (deployment) | `deployment/`, `docker-compose.yml`, `infra/`, `.github/workflows/` | VM set-up and deploy scripts, Compose stack, Caddy, CI and CD |
@@ -463,6 +485,16 @@ with code-mixed questions; more tables and fresher data; shared storage for limi
 | T4 Ops and Evaluation | Ashmit Ghose | 24f1001827 |
 
 Tracks rotate between milestones; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+**Contributions** (summary; one row per task with dates and evidence links in
+[WORKLOG.md](WORKLOG.md)):
+
+| Member | Main contributions |
+| --- | --- |
+| Shaoni Samanta | Source records and downloads for the T1 tables; reference data for place resolution (sub-division map, aliases, duplicate districts); 40 blind test items (Milestone 5); ground-truth validation; testing and human rating of the final agent |
+| Shivanshu Gupta | Base LangGraph agent design (with T4); agent fixes for places, periods and clarification (Milestone 5); agent fixes B1-B6 (Milestone 6); ground-truth validation decisions |
+| Sathya Prakash | Project and milestone plans; data pipeline (Milestone 2 resubmission); agent graph specification; Kev training, selection and Kev-Laya parity; scorer v3 and validated gold; Milestone 6 reference data, number trace, claim check, confidence badge, provenance report, integration, final evaluation, deployment work, reports and documentation |
+| Ashmit Ghose | Base LangGraph agent design (with T2); reproduction of the Milestone 2 data preparation; tool layer, SQL isolation, evaluation harness (Milestone 4); GEPA prompt optimisation (v3); testing and human rating of the final agent |
 
 ## Licence
 
