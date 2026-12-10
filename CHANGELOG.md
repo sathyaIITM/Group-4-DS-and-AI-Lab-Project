@@ -8,6 +8,12 @@ recalibration, as defined in [docs/milestones/Milestone1_Report.md](docs/milesto
 
 ### Added
 
+- Reproducibility: `scripts/reproduce.py` (check, tests, re-scoring of every reported result
+  against the committed reports), the frozen data release `data/release/data_processed_m6.zip`,
+  the served Kev checkpoint `models/checkpoints/ep3_s2/`, `REPRODUCIBILITY.md` with the
+  independent fresh-clone check; Kev-on-CPU latency check (`scripts/m6_kev_cpu_latency.py`).
+- Final report: point-by-point response to the Milestone 5 review with measured effects, and the
+  Milestone 5 baseline in the error-category table.
 - v5: code check of every stated number with a trace to a result cell or a derived value
   (`tools/numbers.py`), claim and intent check (`tools/claims.py`), confidence badge from the checks
   shown as a label (`tools/confidence.py`), unit conversions and reference data for State

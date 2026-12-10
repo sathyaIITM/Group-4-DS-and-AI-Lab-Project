@@ -1,9 +1,12 @@
 # Models
 
-Local model artefacts. Not tracked by git except this file and the
-`.gitkeep` placeholders: checkpoints are large, reproducible from the training
-runs in `src/analyst/models` and `notebooks/`, and are pushed to the
-Hugging Face Hub or Google Drive per run instead.
+Model artefacts. The served Kev checkpoint `checkpoints/ep3_s2/` (LoRA adapter,
+pointer head, tokenizer, training configuration and metrics; Apache-2.0) is in
+git so that the evaluated configuration can be served
+(`scripts/serve_kev.sh models/checkpoints/ep3_s2`). Other checkpoints are not
+tracked: they are large, reproducible from the training runs in
+`src/analyst/models` and `notebooks/`, and kept on the Hugging Face Hub or
+Google Drive per run.
 
 | Directory | Contents |
 | --- | --- |

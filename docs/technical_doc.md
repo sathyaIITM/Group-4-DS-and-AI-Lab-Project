@@ -102,7 +102,7 @@ retrieval date, version and raw checksum of each table: [`LICENSES.md`](LICENSES
 | Location | Contents | In git |
 | --- | --- | --- |
 | `data/raw/` | Unmodified downloads | No (downloaded by script) |
-| `data/processed/` | Published tables, `catalogue.json`, `dim_period.parquet`, quality reports | No (built by the pipeline; a frozen copy is shared as a zip on the team Drive) |
+| `data/processed/` | Published tables, `catalogue.json`, `dim_period.parquet`, quality reports | No (built by the pipeline; the frozen copy used for the results is committed as `data/release/data_processed_m6.zip`) |
 | `data/MANIFEST.md` | Row counts and SHA-256 of every raw and processed file, config version, code commit | Yes |
 | `configs/sources/<dataset_id>.toml` | One configuration per table: columns, periods, places, units, missing markers, checks | Yes |
 | `configs/reference/` | Reference lists used by the pipeline and the agent (Section 2.5) | Yes |
@@ -667,12 +667,13 @@ redeployments.
 | Item | Where |
 | --- | --- |
 | Python and packages | Python 3.12 or 3.13; `pip install -e ".[dev,retrieval,eval]"`; exact versions in `requirements.lock.txt` |
-| Data | Frozen `data/processed/` (zip on the team Drive) or rebuilt with `scripts/download_raw.py` and `scripts/run_pipeline.py`; checksums in `data/MANIFEST.md` |
+| One-command reproduction | `python scripts/reproduce.py` (check, tests, re-scoring of every reported result against the committed reports; no key, no cost); record of the fresh-clone checks in `REPRODUCIBILITY.md` |
+| Data | Frozen release `data/release/data_processed_m6.zip` (SHA-256 checked and unpacked by `scripts/reproduce.py`) or rebuilt with `scripts/download_raw.py` and `scripts/run_pipeline.py`; checksums in `data/MANIFEST.md` |
 | Reference files | `configs/reference/`; checked by `python scripts/check_reference.py` |
 | Configurations | `configs/agent.yaml` (limits, retrieval), `configs/model.yaml` (models, temperatures, prompt pins), `configs/inference.yaml` (backends, cascade, gate), `configs/train.yaml` (training runs, selection rules), `configs/confidence_badge.json` (badge table) |
 | Prompts | `configs/prompts/*.md`, versioned; the version used per agent version is pinned in `configs/model.yaml` |
 | Seeds | Data splits and GEPA split: seed 0; Kev runs: seeds 0-2 per recipe (recorded per run); bootstrap intervals: 10,000 resamples, seed 0 |
-| Checkpoints | `models/checkpoints/<run>/` (not in git; weights hashes in `models/registry.json`); the served base and warm start are pinned by revision |
+| Checkpoints | Served Kev checkpoint in the repository at `models/checkpoints/ep3_s2/`; other runs not in git (weights hashes in `models/registry.json`); the base model and warm start are pinned by revision |
 | Evaluation sets | `data/eval/` (development, test, blind, provenance demonstration); `data/labels/` (decision-model sets) |
 | Run records | `outputs/predictions/*.jsonl` (one record per item: plan, SQL, result, checks, decisions, badge, number trace) |
 | Scores and reports | `outputs/reports/` (force-added where cited) |

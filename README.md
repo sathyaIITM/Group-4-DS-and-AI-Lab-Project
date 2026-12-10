@@ -49,7 +49,8 @@ agent is deployed at https://35.200.220.121.sslip.io from the code-freeze tag `m
 ## Quick start
 
 **Live demonstration:** https://35.200.220.121.sslip.io (agent v5 at the code-freeze tag
-`m6-freeze-4`; `GET /api/status` shows the deployed commit). Demonstration video: link to be added.
+`m6-freeze-4`; `GET /api/status` shows the deployed commit). Screenshots of the deployed application:
+[docs/figures/m6/](docs/figures/m6/).
 
 Run it locally in five commands (Python 3.12 or 3.13; stub mode makes no model call and costs
 nothing):
@@ -167,9 +168,11 @@ alternatives: [Milestone 4 report](docs/milestones/Milestone4_Report.md), Sectio
 ## Data
 
 Fourteen tables from government sources, each published as one observation table
-(`obs_<dataset>`) under a fixed [data contract](docs/specs/data_contract_v1.md). Raw and
-processed files are not in git; the download and pipeline scripts rebuild them, and
-[data/MANIFEST.md](data/MANIFEST.md) holds their hashes.
+(`obs_<dataset>`) under a fixed [data contract](docs/specs/data_contract_v1.md). The frozen
+data release behind every reported result is in the repository
+([data/release/data_processed_m6.zip](data/release/data_processed_m6.zip), unpacked by
+`scripts/reproduce.py`); the download and pipeline scripts rebuild the tables from data.gov.in, and
+[data/MANIFEST.md](data/MANIFEST.md) holds their hashes. Raw files are not in git.
 
 | Domain | Tables |
 | --- | --- |

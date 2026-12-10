@@ -30,7 +30,7 @@ Python 3.12 or 3.13. From the repository root:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 python -m pip install -e ".[dev,retrieval,eval,optimise]"
-# data/processed/: unzip the frozen data release from the team Drive, or rebuild it:
+# data/processed/: unzip data/release/data_processed_m6.zip (the frozen data release), or rebuild it:
 python scripts/run_pipeline.py
 python -m pytest -q
 ```

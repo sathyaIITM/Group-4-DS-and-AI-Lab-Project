@@ -23,6 +23,7 @@ Figures used by the reports are in [milestones/figures/](milestones/figures/).
 | [api_doc.md](api_doc.md) | REST API: routes, request and reply keys, examples, error codes |
 | [LICENSES.md](LICENSES.md) | Code licence, dataset licences, model sources |
 | [../deployment/README.md](../deployment/README.md) | Running locally, cloud set-up, CI/CD, operation, known limitations |
+| [../REPRODUCIBILITY.md](../REPRODUCIBILITY.md) | One-command reproduction of the reported results and the record of the fresh-clone checks |
 
 ## Specifications
 
