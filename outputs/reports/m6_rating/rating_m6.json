@@ -1,0 +1,223 @@
+{
+  "n": 50,
+  "scales": {
+    "accuracy_0_2": {
+      "rated_by_both": 50,
+      "exact_agreement": 0.78,
+      "kappa": 0.453,
+      "mean_A": 1.72,
+      "mean_B": 1.76,
+      "mean": 1.74
+    },
+    "claims_supported_0_1": {
+      "rated_by_both": 30,
+      "exact_agreement": 0.9,
+      "kappa": 0.0,
+      "mean_A": 1.0,
+      "mean_B": 0.9,
+      "mean": 0.95
+    },
+    "chart_appropriate_0_1": {
+      "rated_by_both": 30,
+      "exact_agreement": 0.967,
+      "kappa": 0.0,
+      "mean_A": 1.0,
+      "mean_B": 0.967,
+      "mean": 0.983
+    },
+    "usefulness_0_2": {
+      "rated_by_both": 45,
+      "exact_agreement": 0.689,
+      "kappa": 0.34,
+      "mean_A": 1.689,
+      "mean_B": 1.667,
+      "mean": 1.678
+    }
+  },
+  "disagreements": [
+    {
+      "rating_id": "R008",
+      "scale": "accuracy_0_2",
+      "A": 1,
+      "B": 2
+    },
+    {
+      "rating_id": "R010",
+      "scale": "accuracy_0_2",
+      "A": 0,
+      "B": 1
+    },
+    {
+      "rating_id": "R024",
+      "scale": "accuracy_0_2",
+      "A": 1,
+      "B": 2
+    },
+    {
+      "rating_id": "R026",
+      "scale": "accuracy_0_2",
+      "A": 0,
+      "B": 1
+    },
+    {
+      "rating_id": "R028",
+      "scale": "accuracy_0_2",
+      "A": 1,
+      "B": 2
+    },
+    {
+      "rating_id": "R030",
+      "scale": "accuracy_0_2",
+      "A": 2,
+      "B": 1
+    },
+    {
+      "rating_id": "R031",
+      "scale": "accuracy_0_2",
+      "A": 2,
+      "B": 1
+    },
+    {
+      "rating_id": "R037",
+      "scale": "accuracy_0_2",
+      "A": 1,
+      "B": 2
+    },
+    {
+      "rating_id": "R038",
+      "scale": "accuracy_0_2",
+      "A": 2,
+      "B": 1
+    },
+    {
+      "rating_id": "R043",
+      "scale": "accuracy_0_2",
+      "A": 1,
+      "B": 2
+    },
+    {
+      "rating_id": "R050",
+      "scale": "accuracy_0_2",
+      "A": 2,
+      "B": 0
+    },
+    {
+      "rating_id": "R018",
+      "scale": "claims_supported_0_1",
+      "A": 1,
+      "B": 0
+    },
+    {
+      "rating_id": "R042",
+      "scale": "claims_supported_0_1",
+      "A": 1,
+      "B": 0
+    },
+    {
+      "rating_id": "R048",
+      "scale": "claims_supported_0_1",
+      "A": 1,
+      "B": 0
+    },
+    {
+      "rating_id": "R016",
+      "scale": "chart_appropriate_0_1",
+      "A": 1,
+      "B": 0
+    },
+    {
+      "rating_id": "R008",
+      "scale": "usefulness_0_2",
+      "A": 1,
+      "B": 2
+    },
+    {
+      "rating_id": "R010",
+      "scale": "usefulness_0_2",
+      "A": 0,
+      "B": 1
+    },
+    {
+      "rating_id": "R015",
+      "scale": "usefulness_0_2",
+      "A": 2,
+      "B": 1
+    },
+    {
+      "rating_id": "R018",
+      "scale": "usefulness_0_2",
+      "A": 2,
+      "B": 1
+    },
+    {
+      "rating_id": "R020",
+      "scale": "usefulness_0_2",
+      "A": 1,
+      "B": 2
+    },
+    {
+      "rating_id": "R024",
+      "scale": "usefulness_0_2",
+      "A": 1,
+      "B": 2
+    },
+    {
+      "rating_id": "R028",
+      "scale": "usefulness_0_2",
+      "A": 1,
+      "B": 2
+    },
+    {
+      "rating_id": "R030",
+      "scale": "usefulness_0_2",
+      "A": 2,
+      "B": 1
+    },
+    {
+      "rating_id": "R031",
+      "scale": "usefulness_0_2",
+      "A": 2,
+      "B": 1
+    },
+    {
+      "rating_id": "R037",
+      "scale": "usefulness_0_2",
+      "A": 1,
+      "B": 2
+    },
+    {
+      "rating_id": "R038",
+      "scale": "usefulness_0_2",
+      "A": 2,
+      "B": 1
+    },
+    {
+      "rating_id": "R043",
+      "scale": "usefulness_0_2",
+      "A": 1,
+      "B": 2
+    },
+    {
+      "rating_id": "R048",
+      "scale": "usefulness_0_2",
+      "A": 2,
+      "B": 1
+    },
+    {
+      "rating_id": "R050",
+      "scale": "usefulness_0_2",
+      "A": 2,
+      "B": 0
+    }
+  ],
+  "O2_claim_support": {
+    "value": 0.95,
+    "target": 0.95,
+    "met": true
+  },
+  "O8_chart_appropriateness": {
+    "value": 0.983,
+    "target": 0.9,
+    "met": true
+  }
+}

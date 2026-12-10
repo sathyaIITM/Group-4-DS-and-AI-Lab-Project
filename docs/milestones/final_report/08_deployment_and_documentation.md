@@ -104,6 +104,7 @@ calls so that the server handles concurrent users without blocking.
 | `docs/user_guide.md` | How to ask questions and read the answer, the confidence label and the provenance report |
 | `deployment/README.md` | Local and cloud set-up, environment variables, CI/CD, operation |
 | `docs/LICENSES.md` | Data and model licences |
+| `REPRODUCIBILITY.md` | One-command reproduction (`python scripts/reproduce.py`: tests and re-scoring of every reported result, with the frozen data release `data/release/data_processed_m6.zip`) and the record of the fresh-clone check |
 
 **Issues found in the deployment and fixed.** (1) The off-topic reply suggested the example
 question "Unemployment rate in Kerala in 2022-23", which the agent declines because the PLFS table

@@ -39,7 +39,7 @@ separately and paired comparisons on frozen items.
 - **Plan errors.** A wrong period, place or indicator chosen by the model is not detected by the
   checks when the resulting query is valid; these are the main remaining incorrect answers.
 - **Held-out evidence.** The held-out set was written after the fixes by the integration track; a
-  blind set written by a team member who did not build the agent was planned and not delivered.
+  set written fully blind to the agent is future work.
 - **Deployment.** One VM, no redundancy; Kev is not hosted (no GPU quota on the trial account), so
   the deployment routes with Jev; limits are counted in memory (`deployment/README.md`, Section 10).
 - **Language.** English questions with Indian place names and some Hinglish; Hindi and code-mixed

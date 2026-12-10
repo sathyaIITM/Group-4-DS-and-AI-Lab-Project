@@ -15,6 +15,7 @@ text must be written (query intent, SQL, narration, clarifying questions).
 
 - [Status](#status)
 - [Quick start](#quick-start)
+- [Key features](#key-features)
 - [Problem and users](#problem-and-users)
 - [Architecture](#architecture)
 - [Models](#models)
@@ -22,8 +23,11 @@ text must be written (query intent, SQL, narration, clarifying questions).
 - [Results](#results)
 - [Setup](#setup)
 - [Running](#running)
+- [Reproducing the results](#reproducing-the-results)
 - [Repository layout](#repository-layout)
 - [Documents](#documents)
+- [Troubleshooting](#troubleshooting)
+- [Limitations and future work](#limitations-and-future-work)
 - [Team](#team)
 
 ## Status
@@ -61,6 +65,24 @@ AGENT_LLM=stub AGENT_VERSION=v5 uvicorn app.api.main:app --port 8000   # open ht
 Live mode (Gemini on Vertex AI, about USD 0.02 a question), the Docker Compose stack and the cloud
 deployment are described in [`deployment/README.md`](deployment/README.md); the API in
 [`docs/api_doc.md`](docs/api_doc.md) and the user guide in [`docs/user_guide.md`](docs/user_guide.md).
+
+## Key features
+
+- **Answers with a checked figure.** Plain-English questions over 14 frozen data.gov.in tables;
+  every figure comes from read-only SQL on a versioned table, and every stated number is traced
+  to a result cell or a value recomputed in code before release.
+- **Evidence and Data Provenance Report with every answer:** source and version, indicator, place
+  and period, filters and calculations, the query and its result, the comparison set for
+  rankings, quality flags, missing data and the number trace (JSON and Markdown).
+- **Asks or declines instead of guessing:** resolves State abbreviations, regions, place aliases,
+  periods and units (bales, quintals, lakh, crore) first, then asks for a missing detail or
+  declines what the catalogue cannot answer.
+- **Calibrated decision models:** Kev-0.8B fine-tuned with LoRA for the domain decision, with a
+  cascade to a hosted model when unsure.
+- **Confidence label with reasons**, charts chosen by rules, input guardrails, rate limits.
+- **Deployed web app and REST API** (`/ask`, `/stream`, `/status`) with CI/CD to Google Cloud.
+- **Reproducible evaluation:** frozen test items with validated gold, three error categories
+  reported separately, and one command that re-scores every reported result.
 
 ## Problem and users
 
@@ -180,6 +202,7 @@ Sources, units and quirks of each table: [docs/specs/candidate_tables.md](docs/s
 | Abstention precision (O4) | 0.683 | 0.690 | **0.847** (two of three runs at least 0.85) | 0.85 |
 | Confidence badge ECE (O3), test / held-out | - | - | 0.067 / 0.033 | 0.10 |
 | Claim support, chart appropriateness (rule checks) | - | - | 1.000 / 1.000 | 0.95 / 0.90 |
+| Claim support, chart appropriateness (two human raters, 50 answers) | - | - | 0.95 / 0.98 | 0.95 / 0.90 |
 | Deployed latency: first event p95, turn p95 | - | - | 0.97 s, 10.7 s | 1.5 s, 20 s |
 
 - v5 against v4: +0.132 (McNemar p = 0.016); against v3: +0.124 (p = 0.0009).
@@ -222,7 +245,11 @@ and [version_ladder_test.md](outputs/reports/version_ladder_test.md).
 
 ## Setup
 
-Python 3.12 or 3.13.
+Python 3.12 or 3.13 (results produced with 3.13). Tested on macOS 15+ (Apple silicon) and
+Ubuntu 22.04/24.04; on Windows use WSL2. Hardware: any machine with 8 GB RAM and about 5 GB of disk
+runs the tests, the stub agent and the re-scoring of every reported result. Kev-0.8B needs a
+GPU (training: one 16 GB T4, fp32) or an Apple-silicon Mac for serving; live runs need a Google
+Cloud project with Vertex AI and a Jev key (`.env.example` lists every variable).
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -298,8 +325,65 @@ gives the same figures and calls no model.
 serving uses [scripts/serve_kev.sh](scripts/serve_kev.sh) and scoring
 `scripts/score_kev_run.sh <run>`. The protocol is
 [docs/specs/kev_training_protocol.md](docs/specs/kev_training_protocol.md), and every command
-with its output is listed in report Appendix A. Weights are not in git; run records are in
+with its output is listed in report Appendix A. The served checkpoint is in the repository at
+[models/checkpoints/ep3_s2/](models/checkpoints/ep3_s2/) (LoRA adapter, pointer head, tokenizer,
+training configuration and metrics; base model `jaredpalmer/kev-0.8b` is downloaded from Hugging
+Face at its pinned revision on first use); other run weights are not in git. Run records are in
 [outputs/reports/kev_runs/](outputs/reports/kev_runs/) and [models/registry.json](models/registry.json).
+
+## Reproducing the results
+
+One entry point runs the major steps in sequence and needs no API key and no cloud credit:
+
+```bash
+python scripts/reproduce.py                  # check -> tests -> results (about 5 minutes)
+python scripts/reproduce.py --steps results  # only re-score the committed runs (about 3 minutes)
+python scripts/reproduce.py --steps data     # rebuild data/processed/ (needs DATA_GOV_IN_API_KEY)
+python scripts/reproduce.py --steps live     # print the paid commands that re-run the agent
+```
+
+The `results` step re-scores the committed agent runs (`outputs/predictions/m6f4_*`,
+`m6_test140_*`) with the same scorer and scripts as the final report, writes the new reports to
+`outputs/reproduce/` and compares every value with the committed reports in
+`outputs/reports/m6_test/` and `outputs/reports/m6_rating/`. Expected ending:
+
+```text
+  m6f4_test140_v5_scorer_v3.json                       1518          0
+  ...                                               (14 reports, 0 differing values)
+  Headline results (final report, Section 7):
+    v5 end-to-end success, 140 test items, mean of 3 runs: 0.814
+    v5 abstention precision (O4), per run: 0.829, 0.854, 0.857
+    v5 end-to-end success, 39 held-out items: 0.829
+    v5 minus v3: +0.124, McNemar p = 0.0009
+REPRODUCED
+```
+
+| Result in the final report | Reproduced by | Cost |
+| --- | --- | --- |
+| End-to-end success, error categories, abstention precision (O1, O4, O7) | `reproduce.py --steps results` | Free |
+| Claim support and chart rubric (O2, O8), badge ECE (O3) | `reproduce.py --steps results` | Free |
+| Human rating (O2, O8, kappa) | `reproduce.py --steps results` (`scripts/m6_rating.py score`) | Free |
+| Kev and Laya decision-model results | `scripts/score_kev_run.sh <run>` on committed predictions (Milestone 4 report, Appendix A) | Free |
+| New agent runs | `reproduce.py --steps live` prints the commands | About USD 2.3 per 140-item run |
+| Kev training | [notebooks/kev_train_t4.ipynb](notebooks/kev_train_t4.ipynb) on a Colab or Kaggle T4 | About 54 minutes per run |
+| Deployed latency (O5) | `python scripts/m6_latency.py --base <url>` | About USD 0.25 |
+
+Re-running the agent gives different runs (the hosted model is not deterministic, and Vertex AI
+model versions change); the report gives the range over three runs. The record of the
+independent fresh-clone check is in [REPRODUCIBILITY.md](REPRODUCIBILITY.md).
+
+**Minimal working example** (no key, no cost): after installing, run
+`python scripts/run_agent.py --question "Show monthly rainfall in Kerala"` (stub mode), or start
+the app as in the Quick start and ask a question in the browser. Against the API:
+
+```bash
+curl -s -X POST -H "Content-Type: application/json" \
+  -d '{"question":"Unemployment rate in Kerala in 2021-22"}' https://35.200.220.121.sslip.io/api/ask
+```
+
+returns JSON with `answer`, `outcome` (`answered`), `badge_label`, `badge_reasons`, `evidence`
+and the Evidence and Data Provenance Report under `provenance`; a full example reply is in
+[docs/api_doc.md](docs/api_doc.md).
 
 ## Repository layout
 
@@ -312,7 +396,7 @@ How the course's recommended structure maps onto this repository:
 | `src/` (model and pipeline code) | `src/analyst/` | Package `analyst` (layout below) |
 | `notebooks/` | `notebooks/` | EDA, Kev and Laya training notebooks |
 | `data/` (structure, links or samples) | `data/` | Evaluation sets, splits, labels and samples; the published tables (`data/processed/`) are built by `scripts/run_pipeline.py` or unzipped from the frozen data release |
-| `models/` (saved models or weights) | `models/` | Run registry; checkpoints are not tracked (Kev `ep3_s2` is kept by the team) |
+| `models/` (saved models or weights) | `models/` | Run registry; the served Kev checkpoint `models/checkpoints/ep3_s2/` (LoRA adapter and pointer head, 66 MB, Apache-2.0); other checkpoints are not tracked |
 | `docs/` (overview, technical doc, user guide, API doc, licences) | `docs/` | `overview.md`, `technical_doc.md`, `user_guide.md`, `api_doc.md`, `LICENSES.md` |
 | `requirements.txt`, `README.md`, `LICENSE` | Repository root | `requirements.txt` holds the runtime pins; `requirements.lock.txt` the full evaluated environment |
 | (deployment) | `deployment/`, `docker-compose.yml`, `infra/`, `.github/workflows/` | VM set-up and deploy scripts, Compose stack, Caddy, CI and CD |
@@ -357,6 +441,40 @@ tests/         unit and integration tests
 | [CHANGELOG.md](CHANGELOG.md), [WORKLOG.md](WORKLOG.md) | Changes by milestone; individual contributions by week |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Branches, code standards and working agreements |
 
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `ModuleNotFoundError: analyst` | Install the package (`pip install -e ".[dev,retrieval,eval,optimise]"`) or run with `PYTHONPATH=src:.` |
+| Tests skip, or the app says a table is missing | `data/processed/` is empty: run `python scripts/run_pipeline.py` (after `download_raw.py`) or unzip the frozen data release into `data/processed/` |
+| `download_raw.py` fails with 401 or 403 | Set `DATA_GOV_IN_API_KEY` in `.env`; data.gov.in sometimes blocks automated downloads, see [scripts/README.md](scripts/README.md) |
+| Live mode: `DefaultCredentialsError` or 403 from Vertex AI | `gcloud auth application-default login`, set `GOOGLE_CLOUD_PROJECT`, and enable the Vertex AI API |
+| Live mode: 429 from Vertex AI | Shared quota; the client retries with a pause. Run evaluations with `--workers 1` |
+| v4/v5 fall back to Jev for the domain decision | Kev is not reachable: serve it (`scripts/serve_kev.sh models/checkpoints/ep3_s2`) and set `KEV_BASE_URL` (on a Mac outside Docker: `http://127.0.0.1:8009`) |
+| The deployed site answers 502 just after a restart | The retrieval model loads for about 50 s; wait and retry |
+| `reproduce.py` reports differing values | Make sure the working tree is clean (`git status`) and the lock file versions are installed (`-c requirements.lock.txt`) |
+
+More: [deployment/README.md](deployment/README.md), Section 9; [docs/user_guide.md](docs/user_guide.md).
+
+## Limitations and future work
+
+Known limitations (final report, Section 9.2; deployment details in
+[deployment/README.md](deployment/README.md), Section 10):
+
+- **Coverage:** 14 tables, frozen at the data release; other questions are declined or answered by
+  a catalogue search.
+- **Plan errors:** a wrong period, place or indicator chosen by the model is not caught when the
+  query is valid; these are most of the remaining incorrect answers.
+- **Evaluation:** the held-out set was written after the fixes by the team, not fully blind; the
+  hosted model is not deterministic, so results are given over three runs.
+- **Deployment:** one VM without redundancy; Kev is not hosted (no GPU quota), so the live site
+  routes with Jev; rate limits are counted in memory.
+- **Language:** English with Indian place names and some Hinglish; Hindi is not evaluated.
+
+Future work (Section 9.3): checking the resolved plan against the question before execution;
+hosting Kev on a GPU and extending it to the tool decision; recalibration on a refreshed split
+with code-mixed questions; more tables and fresher data; shared storage for limits and memory.
+
 ## Team
 
 | Track (Milestone 4) | Member | Roll number |
@@ -367,6 +485,16 @@ tests/         unit and integration tests
 | T4 Ops and Evaluation | Ashmit Ghose | 24f1001827 |
 
 Tracks rotate between milestones; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+**Contributions** (summary; one row per task with dates and evidence links in
+[WORKLOG.md](WORKLOG.md)):
+
+| Member | Main contributions |
+| --- | --- |
+| Shaoni Samanta | Source records and downloads for the T1 tables; reference data for place resolution (sub-division map, aliases, duplicate districts); 40 blind test items (Milestone 5); ground-truth validation; testing and human rating of the final agent |
+| Shivanshu Gupta | Base LangGraph agent design (with T4); agent fixes for places, periods and clarification (Milestone 5); agent fixes B1-B6 (Milestone 6); ground-truth validation decisions |
+| Sathya Prakash | Project and milestone plans; data pipeline (Milestone 2 resubmission); agent graph specification; Kev training, selection and Kev-Laya parity; scorer v3 and validated gold; Milestone 6 reference data, number trace, claim check, confidence badge, provenance report, integration, final evaluation, deployment work, reports and documentation |
+| Ashmit Ghose | Base LangGraph agent design (with T2); reproduction of the Milestone 2 data preparation; tool layer, SQL isolation, evaluation harness (Milestone 4); GEPA prompt optimisation (v3); testing and human rating of the final agent |
 
 ## Licence
 

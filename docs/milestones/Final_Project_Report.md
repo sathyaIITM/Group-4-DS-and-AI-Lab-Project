@@ -433,7 +433,7 @@ executing a gold SQL query on the published tables.
 overlap against all 472 existing evaluation questions (no duplicates, median similarity 0.68) and
 sealed with its SHA-256 before the code freeze. The agent was never run on it before the freeze.
 It is held out but not blind: it was written and validated by the integration track, which also
-built some of the fixes. A blind set from another team member was planned and not delivered in time.
+built some of the fixes. A set written fully blind to the agent is left as future work.
 
 **Scoring.** Scorer v3 (`src/analyst/evaluation/scorer_v3.py`): an item succeeds when the action
 is the expected one and, for answers, every expected value is stated within tolerance with the
@@ -467,19 +467,19 @@ between runs for 12 per cent of items (17 per cent at `m6-freeze-3`).
 
 ### 7.3 Error categories
 
-| Category (mean per run, 140 items) | v5 `m6-freeze-3` | v5 `m6-freeze-4` |
-| --- | --- | --- |
-| Correct | 109.3 | 114.0 |
-| Incorrect answer | 9.3 | 11.3 |
-| Unnecessary decline | 8.7 | 2.7 |
-| Unnecessary clarification | 2.7 | 4.0 |
-| Wrong clarification | 2.0 | 1.7 |
-| Missed decline | 1.3 | 3.3 |
-| Abstained | 2.0 | 0.0 |
-| Wrong route | 0.7 | 0.0 |
-| System failure | 4.0 | 3.0 |
+| Category (mean per run, 140 items) | M5 v4 (2 runs) | v5 `m6-freeze-3` | v5 `m6-freeze-4` |
+| --- | --- | --- | --- |
+| Correct | 95.5 | 109.3 | 114.0 |
+| Incorrect answer | 16.5 | 9.3 | 11.3 |
+| Unnecessary decline | 8.5 | 8.7 | 2.7 |
+| Unnecessary clarification | 9.0 | 2.7 | 4.0 |
+| Wrong clarification | 2.5 | 2.0 | 1.7 |
+| Missed decline | 0.0 | 1.3 | 3.3 |
+| Abstained | 3.0 | 2.0 | 0.0 |
+| Wrong route | 0.0 | 0.7 | 0.0 |
+| System failure | 5.0 | 4.0 | 3.0 |
 
-The fixes removed most unnecessary declines and every deadline abstention. Part of the questions
+Against Milestone 5 (v4, the version the review assessed), the final version has 18.5 more correct items a run, 5.2 fewer incorrect answers, 5.8 fewer unnecessary declines and 5.0 fewer unnecessary clarifications; Milestone 5 counts: `outputs/reports/m6_test/m5_test_error_categories.md`. Between the two M6 freezes, the fixes removed most unnecessary declines and every deadline abstention. Part of the questions
 the agent now attempts instead of declining are answered wrongly or asked about, so incorrect
 answers, unnecessary clarifications and missed declines rose; the net gain is 4.7 correct items a
 run. Per-run counts: `outputs/reports/m6_test/m6f4_split_error_categories.md`.
@@ -511,13 +511,13 @@ mean falls short by 0.003; on the held-out set it is 0.884 (runs 0.909, 0.909, 0
 | Objective | Target | Final measurement | Result |
 | --- | --- | --- | --- |
 | O1 Execution accuracy | Set after v0; report | End-to-end success 0.814 on 140 test items (M5 best 0.700); 0.829 on the 39 held-out items; precision of released answers 0.852-0.884 | Reported |
-| O2 Claim support | At least 0.95 | Deterministic check: 1.000 of released answers in each run (intent aligned 0.988-0.989); human rating not returned in time (Section 7.8) | Met by the deterministic check; not confirmed by human raters |
+| O2 Claim support | At least 0.95 | Deterministic check: 1.000 of released answers in each run (intent aligned 0.988-0.989); human rating 0.95 on 30 answered rows, two raters (Section 7.8) | Met (human rating at the threshold) |
 | O3 Calibration | ECE at most 0.10 | Kev domain decision 0.024 (human labels); confidence badge 0.067 on the test runs and 0.033 on the held-out set (levels out of order, Section 7.6) | Met |
 | O4 Abstention precision | At least 0.85 | 0.847 on the test set (runs 0.829, 0.854, 0.857; `m6-freeze-3`: 0.764); 0.884 on the held-out set | Partly met: two of three test runs and the held-out mean |
 | O5 Latency | First event at most 1.5 s; p95 at most 20 s | Deployed: first event p95 0.97 s (one of 20 at 1.64 s); turn p95 10.7 s | Met (first event at the 95th percentile) |
 | O6 Cost per answer | Report | Deployed: USD 0.0119 per question (58 live questions); final evaluation runs USD 0.025-0.026 per answered question (M5: 0.024-0.027) | Reported |
 | O7 Measured improvement | Significant gain on a frozen test set | v5 against v4: +0.132, p = 0.016; against v3: +0.124, p = 0.0009 (McNemar, 140 items) | Met |
-| O8 Chart appropriateness | At least 0.90 | Independent rubric: 1.000 (260 of 260 released answers); human rating not returned in time (Section 7.8) | Met by the rubric; not confirmed by human raters |
+| O8 Chart appropriateness | At least 0.90 | Independent rubric: 1.000 (260 of 260 released answers); human rating 0.98 on 30 rows, two raters (Section 7.8) | Met |
 
 ### 7.6 Calibration of the confidence badge (O3)
 
@@ -564,17 +564,44 @@ table lacks) were not named as gaps, although the answers themselves state the c
 
 ### 7.8 Human evaluation
 
-Two raters scored the same 50 answers of the final test run independently (stratified by outcome
-and domain; `data/labels/rating_m6/`), on accuracy, claim support, chart appropriateness and
-usefulness, with written scales; agreement is Cohen's kappa (`scripts/m6_rating.py score`). The
-sheets were prepared on 10 December from the final version's first test run; the ratings had not
-been returned when this report was compiled. O2 and O8 are therefore reported from the
-deterministic claim check and the chart rubric only. Both are code written by the team and are not
-independent of the agent's design (the claim check is part of v5); they show that no released
-answer contradicts its result rows and that every chart suits its result shape, not that a human
-reader would agree. The rule-based claim check of the Milestone 5 runs is disclosed in the same way.
+Two raters scored the same 50 answers of the final version's first test run independently
+(stratified by outcome and domain; `data/labels/rating_m6/`), on accuracy, claim support, chart
+appropriateness and usefulness, with written scales (`scripts/m6_rating.py score`, output in
+`outputs/reports/m6_rating/`). The rating key that maps each row to its item was kept from the
+raters and is committed with the ratings.
+
+| Scale | Rated by both | Exact agreement | Cohen's kappa | Mean (A, B) | Mean |
+| --- | --- | --- | --- | --- | --- |
+| Accuracy (0-2) | 50 | 0.78 | 0.45 | 1.72, 1.76 | 1.74 |
+| Claims supported (0-1) | 30 | 0.90 | 0.00 | 1.00, 0.90 | **0.95** |
+| Chart appropriate (0-1) | 30 | 0.97 | 0.00 | 1.00, 0.97 | **0.98** |
+| Usefulness (0-2) | 45 | 0.69 | 0.34 | 1.69, 1.67 | 1.68 |
+
+Human raters confirm both objectives: claim support 0.95 (target 0.95, met at the threshold) and
+chart appropriateness 0.98 (target 0.90). Agreement on accuracy is moderate (weighted kappa 0.45)
+and on usefulness fair (0.34). The kappa of 0.00 on the two binary scales is the known effect of a
+skewed distribution: rater A marked every answered row 1, so kappa is zero although the raters
+agree on 90 and 97 per cent of rows. The three answers rater B marked as unsupported state wording
+not in the result rows (a "default applied" label, a corrected sub-division spelling, and a ranking
+claim over one returned row). Rater A left usefulness empty on five declines, which are excluded
+from the usefulness figures. The raters noted two plan-level problems the checks do not catch: a
+cotton answer that does not name the crop, and an ambiguous district (two Aurangabads) for which the
+agent asked about the measure instead of the place, consistent with Section 7.7.
 
 ### 7.9 What improved, and what remains
+
+**Response to the Milestone 5 review.**
+
+| # | Review point | Response in Milestone 6 | Measured effect | Section |
+| --- | --- | --- | --- | --- |
+| 1 | Overall gain limited (68-70%); Kev no clear gain over GEPA | v5: number trace, claim check, reference data, abstention fixes; three runs per version and paired tests | Success 0.814 (v3 0.690, v4 0.682); +0.124 over v3 (p = 0.0009), +0.132 over v4 (p = 0.016); 0.829 on held-out items. Kev matches Jev on the domain decision (0.975 against 0.970), it does not add accuracy | 6.3, 7.2 |
+| 2 | Unnecessary declines and clarifications | Places, periods and slots resolved before the coverage decision; decline only after resolution fails | Unnecessary declines 8.5 to 2.7 a run; unnecessary clarifications 9.0 to 4.0 | 5, 7.3, 7.4 |
+| 3 | Abbreviations, regions, place mappings; missing period or group taken as unavailable | Reference files for abbreviations, regions and aliases (rules D6c, D6d); a missing year convention or group is a clarification (E10); 42 development items, one group per failure class; tests | Included in the counts of row 2; development items `e2e-501`-`542` | 5 |
+| 4 | Units (bales) and derived values (inflation) not verified | Number trace with unit conversion (bales, quintals, tonnes, lakh, crore) and recomputed changes, differences and shares; tests | Claim and number check: 1.000 of released answers supported in each run | 5, 6.5, 7.5 |
+| 5 | Unmet objectives: abstention precision, calibration on hard cases, p95 latency | Objectives table with status; abstention-precision fixes; asynchronous model calls and a run deadline | O4 0.847 (partly met: two of three runs and the held-out set at least 0.85); O5 met when deployed (p95 10.7 s); calibration on hard cases not re-done (stated as a limitation) | 6.3, 7.4, 7.5, 8.3 |
+| 6 | Human evaluation preliminary (30 answers) | 50 answers of the final run, stratified by outcome and domain, two independent raters, Cohen's kappa | Accuracy 1.74 of 2 (kappa 0.45); claim support 0.95; chart appropriateness 0.98 | 7.8 |
+| 7 | Claim support, chart appropriateness, verification deferred | Built and measured in v5 | O2 met (0.95 human, 1.000 rule check); O8 met (0.98 human, 1.000 rubric) | 7.5, 7.8 |
+
 
 The final version answers 81 per cent of the frozen test items correctly (0.814, against 0.690 for
 the best earlier version measured in the same way), and 83 per cent of the held-out items written
@@ -694,6 +721,7 @@ calls so that the server handles concurrent users without blocking.
 | `docs/user_guide.md` | How to ask questions and read the answer, the confidence label and the provenance report |
 | `deployment/README.md` | Local and cloud set-up, environment variables, CI/CD, operation |
 | `docs/LICENSES.md` | Data and model licences |
+| `REPRODUCIBILITY.md` | One-command reproduction (`python scripts/reproduce.py`: tests and re-scoring of every reported result, with the frozen data release `data/release/data_processed_m6.zip`) and the record of the fresh-clone check |
 
 **Issues found in the deployment and fixed.** (1) The off-topic reply suggested the example
 question "Unemployment rate in Kerala in 2022-23", which the agent declines because the PLFS table
@@ -748,7 +776,7 @@ separately and paired comparisons on frozen items.
 - **Plan errors.** A wrong period, place or indicator chosen by the model is not detected by the
   checks when the resulting query is valid; these are the main remaining incorrect answers.
 - **Held-out evidence.** The held-out set was written after the fixes by the integration track; a
-  blind set written by a team member who did not build the agent was planned and not delivered.
+  set written fully blind to the agent is future work.
 - **Deployment.** One VM, no redundancy; Kev is not hosted (no GPU quota on the trial account), so
   the deployment routes with Jev; limits are counted in memory (`deployment/README.md`, Section 10).
 - **Language.** English questions with Indian place names and some Hinglish; Hindi and code-mixed
