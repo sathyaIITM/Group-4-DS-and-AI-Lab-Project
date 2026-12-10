@@ -299,7 +299,7 @@ output, decide any disputed item.
 | Development (`e2e_dev`, extra, Milestone 5 supplement) | 90 | Building fixes, prompt optimisation |
 | Development supplement, Milestone 6 (`e2e_dev_m6`, `e2e-501`-`542`) | 42 | One group per failure class of the Milestone 5 review: States on the sub-division table, abbreviations, regions, districts named with their State, missing groups and survey-year periods to clarify, units in bales and lakh, derived inflation and growth, values missing in the source |
 | Test: continuity, new, blind (Milestones 4-5) | 140 | Frozen test set; never used for tuning |
-| Blind set, Milestone 6 (`e2e-601` onwards) | See Section 7 | Written by a member outside the fix work; sealed until the code freeze |
+| Held-out set, Milestone 6 (`e2e_heldout_m6_t3`, `e2e-701`-`739`) | 39 | Written after the fixes and sealed (SHA-256) before the final code freeze; held out but not blind (Section 7.1) |
 | Provenance demonstration (`provenance_demo`, `prov-01`-`20`) | 20 | Five each of aggregation, comparison, missing data and data-quality cases, each with the flags and gaps it must surface, confirmed by a query |
 
 ### 5.5 Methodology
