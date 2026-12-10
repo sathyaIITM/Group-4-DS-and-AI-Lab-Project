@@ -45,6 +45,7 @@ hosted_llm:
       reflect: low              # GEPA reflection, on the large tier
     on_regenerate:              # a query regenerated after a failed result check
       sql: low                  # medium until 19 Nov: about 10 s against a 12 s timeout
+      intent: medium            # M6 O4 fix: a "no table fits" decline on a data question, asked again
     # Tokens added to the purpose's output cap for each level (option (a), 2026-11-17). On a
     # small SQL task, medium used 308-490 thinking tokens and low 0-302; these leave headroom
     # for longer prompts. Worst case for one medium call on Flash-Lite: 2,560 output tokens,
