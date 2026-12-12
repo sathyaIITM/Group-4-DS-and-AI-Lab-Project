@@ -52,7 +52,16 @@ TEST_SETS = [
 ]
 HELDOUT = ["data/eval/e2e_heldout_m6_t3.v1.jsonl"]
 # Keys that record when or where a report was written, not what it measured.
-VOLATILE = {"scored_at", "compared_at", "generated_at", "created_at", "path", "out", "table"}
+VOLATILE = {
+    "scored_at",
+    "fitted",
+    "compared_at",
+    "generated_at",
+    "created_at",
+    "path",
+    "out",
+    "table",
+}
 DATA_RELEASE = Path("data/release/data_processed_m6.zip")
 DATA_RELEASE_SHA256 = "d8320b152f0d3b0cbccb3e4a79e59de28d763768081fccf6bc633a531a393180"
 PACKAGES = ["duckdb", "pydantic", "langgraph", "sqlglot", "fastapi", "pytest", "yaml"]
