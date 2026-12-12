@@ -384,7 +384,7 @@ curl -s -X POST -H "Content-Type: application/json" \
   -d '{"question":"Unemployment rate in Kerala in 2021-22"}' https://35.200.220.121.sslip.io/api/ask
 ```
 
-returns JSON with `answer`, `outcome` (`answered`), `badge_label`, `badge_reasons`, `evidence`
+returns JSON with `text` (the answer), `outcome` (`answered`), `badge_label`, `badge_reasons`, `evidence`
 and the Evidence and Data Provenance Report under `provenance`; a full example reply is in
 [docs/api_doc.md](docs/api_doc.md).
 
