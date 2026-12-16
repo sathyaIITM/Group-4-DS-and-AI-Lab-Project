@@ -282,6 +282,9 @@ class RunLogger:
                         row["finish_reason"],
                     ),
                 )
+            # What the router saw (catalogue, context, message); every decision is a routing one.
+            router_state = state.router_state
+            state_text = router_state.model_dump_json() if router_state is not None else None
             for seq, decision in enumerate(state.decision_log, 1):
                 db.execute(
                     "INSERT INTO decisions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -291,7 +294,7 @@ class RunLogger:
                         decision.decision,
                         decision.backend,
                         decision.model_revision,
-                        None,
+                        state_text,
                         decision.label,
                         json.dumps(decision.probabilities),
                         int(decision.calibrated),

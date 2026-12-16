@@ -181,6 +181,12 @@ def parse_numbers(text: str) -> list[ParsedNumber]:
         if any(start < match.end() and match.start() < end for start, end in periods):
             continue
         raw = match.group("number")
+        # A digit run that continues into a token of letters and digits ("6cd4d712", the start
+        # of a file hash or version label) is an identifier, not a number. "3rd" and "170kg"
+        # are unchanged: their letters hold no digit.
+        tail = re.match(r"[A-Za-z]\w*", text[match.end("number") :])
+        if tail and not match.group("unit") and any(ch.isdigit() for ch in tail.group(0)):
+            continue
         # A bare year ("in 2015", "March 2020") is a period, not a measurement.
         is_period = re.fullmatch(r"(?:19|20)\d{2}", raw) is not None and not match.group("unit")
         # "per 1,000", and the weight that names a bale unit ("bales of 170 kg", "bales (170 kg)"):

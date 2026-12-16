@@ -22,7 +22,9 @@ API with the prefix removed, so the public paths are `/api/ask`, `/api/stream`, 
 | `POST /stream` | Run the same turn and return server-sent events: one per graph stage, then the reply |
 | `GET /status` | Deployed versions, configured backends, uptime and the question count against the daily cap |
 | `GET /healthz` | Liveness probe |
-| `GET /conversations/{conversation_id}` | The turns kept for a conversation (at most five, oldest first) |
+| `GET /conversations/{conversation_id}` | The turns kept for a conversation (at most five, oldest first; `limits.history_turns` in `configs/agent.yaml`) |
+| `GET /domains` | The data domains shown as tags on the page, with the tables, measures and units, attributes, periods and places of each (no model call, no rate limit) |
+| `GET /metrics?hours=24` | Operational metrics of the served turns in the last `hours` hours (at most 744), from the run log; counts and timings only |
 
 ## Request body (`POST /ask` and `POST /stream`)
 
@@ -49,11 +51,11 @@ Optional header: `X-Access-Code: <code>`, required only when the server sets `AC
 | `outcome` | `answered`, `charted`, `clarifying`, `declined`, `described`, `searched`, `explained`, `abstained`, `out_of_scope` or `failed` |
 | `cause` | Reason code for an abstention or a failure (for example `no_rows`, `unverified`, `deadline_exceeded`, `budget_exhausted`); `null` otherwise |
 | `text` | The reply shown to the user |
-| `options` | For a clarification, the options the user can choose from (send the chosen text as the next question in the same conversation) |
+| `options` | For a clarification, the options the user can choose from (send the chosen text, its number or "yes" for a single option, as the next question in the same conversation). After a decline that offers the closest table, the single offered option is held for the next turn as well |
 | `badge` | Internal badge code (`verified`, `caveats`, `not_verified`); kept for the run log, not for display |
 | `badge_label` | The label shown to users: `Checks passed`, `Checks passed: read the notes` or `Not verified`; `null` when no badge applies (agent versions before v5, or no answer) |
 | `badge_reasons` | Plain reasons behind the label (flagged data, assumptions, unsupported claims, and so on) |
-| `domain`, `tool` | The routing decision: subject domain and the action taken (`run_sql`, `describe`, `search`, `clarify`, `decline`, ...) |
+| `domain`, `tool` | The routing decision: subject domain and the tool chosen (`run_sql`, `make_chart`, `describe_table`, `search_catalog`, `ask_clarification`, `decline_not_covered` or `explain_result`) |
 | `chart` | `type` (for example `line`, `bar`, `single_value`), `reason` (why that type), `vega_lite` (a Vega-Lite specification, or `null` when no chart is drawn) |
 | `evidence` | On answered turns: `dataset_id`, `sources` (title, publisher, source table, licence, retrieval date, dataset version, raw SHA-256), `sql`, `columns`, `rows` (first 50), `row_count`, `assumptions`, `caveats`, `checks` (`name`, `passed`), `evidence_id`; `null` otherwise |
 | `provenance` | The Evidence and Data Provenance Report (present on answered turns), described below |
@@ -140,6 +142,27 @@ data: {"node": "retrieve_catalogue_candidates", "detail": {"count": 4, "method":
 
 `GET /healthz` returns `{"status": "ok", "version": ..., "llm": ..., "agent": ..., "variant": ...}`.
 
+## `GET /domains`
+
+`{"domains": [...]}`, one entry per tag, in the order of `configs/domains.yaml`:
+
+| Key | Meaning |
+| --- | --- |
+| `key`, `label`, `summary` | Tag identifier (`labour`, `agriculture`, `rainfall`, `prices_economy`, `health`, `crime`), its label and a one-line summary |
+| `examples` | Example questions for the domain |
+| `tables[]` | For each catalogue table of the domain: `dataset_id`, `title`, `publisher`, `caveats` (first two); `indicators` (`id`, `label`, `unit` in words); `attributes` (`name`, example `values`, `count` of distinct values); `periods` (`first`, `last`, `count`, `kind`); `geography` (`level`, `label`, `places`) |
+
+## `GET /metrics`
+
+| Key | Meaning |
+| --- | --- |
+| `window_hours`, `since`, `turns`, `last_turn_at` | The window and the number of turns served by the API in it (evaluation runs are not counted) |
+| `outcomes`, `failure_rate`, `causes`, `deadline_hits` | Outcome counts, the share of `failed` turns, failure and abstention causes, turns stopped by the run deadline |
+| `turn_latency_s`, `first_event_s` | p50, p95 and maximum, in seconds |
+| `model_usage` | Hosted-model calls (total and per turn), tokens in and out, estimated cost (total, per turn, per answered turn) |
+| `routing` | Routing decisions by decision and backend (for example `domain:jev`), escalations and fallbacks |
+| `attention` | The thresholds the window breaks: failure rate above 5 per cent, turn p95 above 20 s, first event p95 above 1.5 s (objective O5) |
+
 ## Errors and limits
 
 | Status | When | Body |
@@ -178,12 +201,15 @@ curl -s -X POST -H "Content-Type: application/json" -H "X-Access-Code: <code>" \
 # Status and health
 curl -s "$BASE/status"
 curl -s "$BASE/healthz"
+curl -s "$BASE/domains"
+curl -s "$BASE/metrics?hours=24"
 ```
 
 ### Full example reply (live)
 
 A reply from the deployed agent (`m6-freeze`, commit `7d48bad168c0`, agent v5, live mode) on
-9 December 2026. Only `provenance_markdown` is shortened here; every other key is as returned.
+9 December 2026. Only `provenance_markdown` is shortened here; every other key is as returned. The
+reply keys are the same at `m6-freeze-4`, the evaluated and deployed version.
 
 ```json
 {

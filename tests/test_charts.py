@@ -77,3 +77,44 @@ def test_ranking_sorts_bars_by_value() -> None:
     spec = select_chart(_plan("ranking"), _result(["entity", "value"], rows))
     assert spec.chart_type == "horizontal_bar_sorted"
     assert spec.vega_lite["encoding"]["y"]["sort"] == "-x"
+
+
+# One place over several years under a comparison plan (report of 14 Dec 2026: "compare
+# employment rates of the last 5 years" answered with the numbers but no chart).
+_ONE_PLACE = [
+    ["India", f"{y}-{(y + 1) % 100:02d}", 6.1 - 0.4 * (y - 2017)] for y in range(2017, 2022)
+]
+
+
+def test_comparison_of_one_place_over_years_is_a_line() -> None:
+    result = _result(["geo_name", "period_label", "value"], _ONE_PLACE)
+    spec = select_chart(_plan("comparison"), result)
+    assert spec.chart_type == "line"
+    assert spec.vega_lite["encoding"]["x"]["field"] == "period_label"
+    assert "color" not in spec.vega_lite["encoding"]
+
+
+def test_comparison_of_one_place_over_two_years_is_a_bar_by_period() -> None:
+    result = _result(["geo_name", "period_label", "value"], _ONE_PLACE[:2][::-1])
+    spec = select_chart(_plan("comparison"), result)
+    assert spec.chart_type == "bar"
+    assert spec.vega_lite["encoding"]["x"] == {
+        "field": "period_label",
+        "type": "nominal",
+        "sort": "ascending",
+        "title": None,
+    }
+
+
+def test_ranking_of_one_place_over_years_ranks_the_periods() -> None:
+    result = _result(["geo_name", "period_label", "value"], _ONE_PLACE)
+    spec = select_chart(_plan("ranking"), result)
+    assert spec.chart_type == "horizontal_bar_sorted"
+    assert spec.vega_lite["encoding"]["y"]["field"] == "period_label"
+
+
+def test_several_places_in_one_year_keep_the_place_axis() -> None:
+    rows = [[p, "2021-22", v] for p, v in (("Kerala", 9.6), ("Bihar", 5.9), ("Goa", 8.7))]
+    spec = select_chart(_plan("comparison"), _result(["geo_name", "period_label", "value"], rows))
+    assert spec.chart_type == "bar"
+    assert spec.vega_lite["encoding"]["x"]["field"] == "geo_name"

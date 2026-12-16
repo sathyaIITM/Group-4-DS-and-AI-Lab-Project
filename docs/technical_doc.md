@@ -251,12 +251,19 @@ writes the compiled graph as Mermaid to `docs/milestones/figures/agent_graph.mmd
 | Claim and intent check (v5) | Code: superlatives, direction, comparisons, places, periods | `src/analyst/tools/claims.py` |
 | Confidence badge (v5) | Rules over the checks, data flags, assumptions and routing confidence | `src/analyst/tools/confidence.py` |
 | Evidence and provenance | Code, from the execution record (no model) | `src/analyst/evidence/` |
-| Chart | Rules over the result shape; Vega-Lite | `src/analyst/tools/charts.py` |
+| Domain tags of the page | Code, from the published tables: measures and units, attributes, periods, places per domain (`GET /api/domains`) | `src/analyst/tools/domain_guide.py`, `configs/domains.yaml` |
+| Chart | Rules over the result shape (a series over more than two periods is a line, also for a comparison of one place; categories are bars; a place column with one value is not used as the category); Vega-Lite | `src/analyst/tools/charts.py` |
 
 ### 3.2 Kev-0.8B (domain decision)
 
 Kev scores the options of a closed question (eight domain labels) given a router state (the top
-4 catalogue candidates, the conversation context and the message).
+4 catalogue candidates, the conversation context and the message). The context says whether a
+result table exists and, on a follow-up, the earlier request and the tool of the last turn, in
+the format of the training data ("Previous request: The user asked for the unemployment rate in
+Kerala, 2017-18 to 2021-22; a 5-row result table was returned. Previous tool: run_sql.";
+`model_nodes.router_context`). Until `m6-freeze-4` only the first part was filled, so follow-ups
+showed "Previous request: None Previous tool: None". The state is logged in
+`decisions.state_text` of the run log.
 
 | Item | Value |
 | --- | --- |
@@ -273,18 +280,18 @@ Kev scores the options of a closed question (eight domain labels) given a router
 
 | Call | Prompt | Thinking level | Output cap (tokens) |
 | --- | --- | --- | --- |
-| Intent | `intent_gepa.v1` (v3, v4; GEPA-optimised) | low | 1,024 |
+| Intent | `intent_gepa.v1` (v3, v4; GEPA-optimised), `intent_gepa.v3` (v5, v6; GEPA prompt with an action order added by hand) | low | 1,024 |
 | SQL / repair | `sql.v3` / `sql_repair.v1` | minimal / low | 1,024 |
 | Narration | `narrate.v2` | minimal | 2,000 |
 | Clarifying question | `clarify.v3` | minimal | 150 |
-| Decline, description | `decline.v1`, `describe.v1` | minimal | 800, 1,200 |
+| Decline, description | `decline.v2` (`decline.v1` at `m6-freeze-4`; v2 also names the closest table), `describe.v1` | minimal | 800, 1,200 |
 
 Temperature 0 throughout; request timeout 20 s. Prompts are versioned files in
 `configs/prompts/`; `prompt_pins` in `configs/model.yaml` fixes the prompt of each agent version.
 
 ### 3.4 Run limits
 
-From `configs/agent.yaml`: deadline 45 s per run; at most 8 LLM calls, 3 SQL generations, 2 SQL
+From `configs/agent.yaml`: deadline 75 s per run (45 s until `m6-freeze-4`); the last 5 turns of a conversation kept and given to the intent, description and explanation calls (`history_turns`; description and explanation had 2 until the final review); at most 8 LLM calls, 3 SQL generations, 2 SQL
 repairs, 2 narrations, 2 clarifications, 1 resolution retry, 1 coverage recheck and 1 widened
 search. No edge relies on the LangGraph recursion limit.
 
@@ -293,8 +300,8 @@ search. No edge relies on the LangGraph recursion limit.
 | Version | Adds |
 | --- | --- |
 | v0 | Hosted LLM for every step, no retrieval context |
-| v1 | Guidance cards and verified examples |
-| v2 | Routing on Jev; Milestone 5 fixes (places, periods, clarification, follow-ups) |
+| v1 | Guidance cards in the retrieved context |
+| v2 | Verified question-and-SQL examples; routing on Jev (the Milestone 5 fixes to places, periods, clarification and follow-ups apply to every version) |
 | v3 | Intent prompt optimised with GEPA |
 | v4 | Kev-0.8B on the domain decision, cascade to Jev |
 | v5 | Milestone 6: number trace with units and recomputed changes; claim and intent check; confidence badge; place resolution before coverage; clarification of missing groups and periods; provenance report; guardrails |
@@ -385,7 +392,7 @@ PYTHONPATH=src:. python -m analyst.evaluation.e2e_eval run --live --yes --worker
 # Score runs (scorer v3, validated gold): success, interval, error categories, costs
 PYTHONPATH=src:. python -m analyst.evaluation.e2e_eval score --scorer v3 \
   --predictions outputs/predictions/m6f4_test_v5_r*.jsonl --gold <the three test sets> \
-  --out outputs/reports/m6_test/m6f4_test_v5_scorer_v3.json
+  --out outputs/reports/m6_test/m6f4_test140_v5_scorer_v3.json
 # Paired comparison of two versions on the same items (McNemar)
 PYTHONPATH=src:. python -m analyst.evaluation.e2e_eval compare --scorer v3 --a <runs A> --b <runs B> \
   --gold <sets> --out outputs/reports/m6_test/<name>.json
@@ -397,12 +404,20 @@ python scripts/m6_error_categories.py --prefix <prefix> --versions v5
 # Human rating sheet and its scoring (two raters, kappa)
 python scripts/m6_rating.py make --run outputs/predictions/m6f4_test_v5_r1.jsonl --n 50
 python scripts/m6_rating.py score
+# Objectives in the form of the Milestone 1 plan (v0-v5 ladder on common items, EX interval,
+# badge ECE interval); no model call
+python scripts/m6fb_objectives_vs_m1.py
+# LLM judge on the 50 rated answers, scored against the two raters (run: one call per row)
+python scripts/m6fb_llm_judge.py run && python scripts/m6fb_llm_judge.py score
+# Jev verifier for plan errors: labelling sheet (development answers), Jev scores, fit and evaluate
+python scripts/m6fb_jev_verifier.py sheet   # then label data/labels/verifier_m6fb/
+python scripts/m6fb_jev_verifier.py run && python scripts/m6fb_jev_verifier.py evaluate
 # Deployed application: latency (O5) and guardrails
 python scripts/m6_latency.py --base https://35.200.220.121.sslip.io --n 20 --yes
 python scripts/m6_guardrails.py
 ```
 
-**Key results.** Milestone 5 (140 test items, scorer v3): success 0.650 (v2), 0.700 (v3), 0.682
+**Key results.** Milestone 5 (140 test items, scorer v3): success 0.650 (v2), 0.700 (v3, two runs; 0.690 over three), 0.682
 (v4); Kev-0.8B `ep3_s2` on the domain decision 0.975 with ECE 0.024 on 198 human-labelled messages
 (Jev 0.970). Milestone 6 (`m6-freeze-4`, three runs): success 0.814 on the 140 test items (v3 0.690, v4 0.682;
 McNemar p = 0.0009 and 0.016), 0.829 on the 39 held-out items; abstention precision 0.847
@@ -442,7 +457,11 @@ A question passes through a fixed LangGraph graph (`src/analyst/agents/graph.py`
    sub-divisions; `configs/reference/`), periods (survey, fiscal and agricultural years) and
    units into an `InterpretationPlan`, and checks that a table covers the measure, places and
    periods. Missing details lead to `ask_clarification`; uncovered requests lead to
-   `decline_and_log_data_request`.
+   `decline_and_log_data_request`. When the decline reply names a catalogue table with a close
+   but different measure (an employment rate asked, the unemployment rate held), the reply says
+   the measures differ and offers that table; a one-option clarification is saved, so a "yes"
+   on the next turn asks for that table with no model call (`model_nodes.substitute_offer`). The
+   outcome stays a decline.
 6. **Query** (`generate_sql_with_hosted_llm`, `validate_sql_with_sqlglot`,
    `bounded_sql_repair`, `execute_read_only_duckdb`): Gemini writes SQL from the plan; sqlglot
    admits a single SELECT over catalogue tables only; DuckDB runs it in memory over the
@@ -543,9 +562,10 @@ the evaluation runners call the same code through synchronous wrappers (`invoke_
 identical to the synchronous version on 172 development, demonstration and guardrail questions
 (v0 and v5). Timeouts, retries, the run deadline and the call budget are unchanged.
 
-**Known limitations of the deployment.** One VM without redundancy; a start-up warm-up of about 50 s; Kev not hosted (no GPU quota on the trial account), so the VM runs v5 with the `jev_routing` variant; in-memory limits; public access unless `ACCESS_CODE` is set. The full table, with effects and handling, is in `deployment/README.md`, Section 10.
+**Known limitations of the deployment.** One VM without redundancy (containers restart on failure, the API has a health check); a start-up warm-up of about 50 s; Kev not hosted (no GPU quota on the trial account), so the VM runs v5 with the `jev_routing` variant, whose end-to-end accuracy is not measured; state in SQLite files on the VM (not shared across machines); public access unless `ACCESS_CODE` is set. The full table, with effects and handling, is in `deployment/README.md`, Section 10.
 
-**How to interact.** Browser: https://35.200.220.121.sslip.io. API:
+**How to interact.** Browser: https://35.200.220.121.sslip.io (the VM runs for reviews and may be
+stopped at other times). API:
 `docs/api_doc.md`, for example
 
 ```bash
@@ -614,7 +634,7 @@ calls, which is why every released figure is checked against the result.
 | Guard | Value | Where |
 | --- | --- | --- |
 | Hosted-model request timeout | 20 s per call; a timed-out call, a network error or a retryable HTTP status is retried once, with a pause after HTTP 429 | `configs/model.yaml` `request_timeout_s`, `inference/llm.py` |
-| Run deadline | 45 s per turn | `configs/agent.yaml` `run_deadline_s` |
+| Run deadline | 75 s per turn (45 s until `m6-freeze-4`) | `configs/agent.yaml` `run_deadline_s` |
 | Model-call budget | 8 hosted-model calls per turn | `configs/agent.yaml` `max_llm_calls` |
 | Output-token caps | Per call purpose | `configs/model.yaml` `max_output_tokens` |
 | SQL execution | 10 s timeout, at most 1,000 rows, one SELECT over catalogue tables only (sqlglot), in-memory DuckDB over read-only Parquet | `tools/sql_runner.py` |
@@ -642,18 +662,23 @@ and 0 of 452 evaluation questions stopped (no false positives).
 per day for the whole service (reset at midnight IST); both answer HTTP 429 with a plain message
 (and `Retry-After` for the rate limit). An optional `ACCESS_CODE` requires the `X-Access-Code`
 header (HTTP 401 otherwise). Questions longer than 2,000 characters are rejected with HTTP 422.
-Cloud spend is further capped by the budget alerts on the project and by stopping the VM outside
-review times.
+The counters are kept in a SQLite file (`LIMITS_STORE`, on the API's volume), so every API worker on
+the VM shares them and a restart keeps them; until the final review they lived in the memory of one
+process. Cloud spend is further capped by the budget alerts on the project and by stopping the VM
+outside review times.
 
 **Monitoring.**
 
 | Source | Content |
 | --- | --- |
 | `GET /api/status` | App version, git commit, agent mode and version, data version, whether the LLM and Jev are configured, uptime, questions today against the cap |
-| `GET /api/healthz` | Liveness |
+| `GET /api/healthz` | Liveness; also the API container's Docker health check (`docker compose ps`) |
+| `GET /api/metrics?hours=N` | Summary of the served turns in the window, from the run log (`src/analyst/monitoring.py`): outcomes, failure and abstention causes, deadline hits, turn and first-event latency (p50, p95, maximum), model calls, tokens and estimated cost, routing backends, escalations and fallbacks, and `attention`: the thresholds broken (failure rate above 5 per cent, turn p95 above 20 s, first event p95 above 1.5 s). Also `python -m analyst.monitoring --db <runs.sqlite>` |
+| `deployment/check_health.sh` | Liveness and threshold check for cron; one OK or ALERT line per run, kept in the system log (`logger -t analyst-health`) |
 | Run log (SQLite, `outputs/runs/runs.sqlite`, or `RUN_LOG_DB`) | Written once per turn by `finalize_response`: `runs` (question, version, config and git hash, outcome, cause, badge, final text, model calls, tokens, estimated cost, duration, time to first event, deadline hit), `node_events`, `llm_calls` (prompt id and hash, tokens, latency, cost, retries), `decisions` (Jev or Kev label, probabilities, escalation), `retrievals` and `sql_attempts`; no keys, addresses or account data. A logging failure never blocks the answer |
 | `outputs/runs/failed/<run_id>.json` | Record of a run that could not be written to the log |
-| `outputs/runs/memory.sqlite` | Conversation memory (last five turns per conversation) |
+| `outputs/runs/memory.sqlite` | Conversation memory (last five turns per conversation, `limits.history_turns`) |
+| `outputs/runs/limits.sqlite` (`LIMITS_STORE`) | Rate-limit and daily-cap counters, shared by API workers and kept across restarts |
 | `docker compose logs -f api` | Request and error logs of the API container |
 | Stream `stage` events | Per-node progress and details for each turn |
 

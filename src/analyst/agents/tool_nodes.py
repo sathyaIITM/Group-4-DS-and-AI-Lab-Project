@@ -348,6 +348,9 @@ def _missing_slot(
     return "category"
 
 
+SOURCE_IDENTIFIER_FIELDS = {"raw_sha256"}
+
+
 def _descriptors(state: AnalystState, catalogue: Mapping[str, Mapping[str, Any]]) -> list[str]:
     """Definitional texts whose bare numbers describe the measure ("persons aged 15+")."""
     plan = state.plan
@@ -359,7 +362,12 @@ def _descriptors(state: AnalystState, catalogue: Mapping[str, Mapping[str, Any]]
     table = catalogue.get(plan.dataset_id) or {}
     texts += [str(table.get(k, "")) for k in ("title", "source_name", "publisher", "source_table")]
     if state.evidence is not None:
-        texts += [str(source.model_dump()) for source in state.evidence.sources]
+        # The raw-file hash identifies the file and describes no measure: its digits must not
+        # exempt a narrated number from the check (prov-08: "6cd4d712..." exempted a 6).
+        texts += [
+            str(source.model_dump(exclude=SOURCE_IDENTIFIER_FIELDS))
+            for source in state.evidence.sources
+        ]
     return texts
 
 

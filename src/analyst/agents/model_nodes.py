@@ -15,6 +15,8 @@ backend sets `node_error`; the next edge then ends the run with `failed / backen
 
 from __future__ import annotations
 
+import contextlib
+import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,12 +26,13 @@ from analyst.agents import control_nodes, templates
 from analyst.agents.context import indicators_of, published_catalogue
 from analyst.agents.events import stage_event
 from analyst.agents.state import AnalystState, Counters
-from analyst.contracts import InterpretationPlan, SqlAttempt, SqlDraft
+from analyst.contracts import Clarification, InterpretationPlan, SqlAttempt, SqlDraft
 from analyst.decisions import coverage as coverage_rules
 from analyst.decisions import router as router_mod
 from analyst.decisions.router import Backends, BackendUnavailableError, RouterConfig, RouterContext
 from analyst.inference import clarify, intent, narrate, replies, sqlgen
 from analyst.inference.llm import BudgetExhaustedError, LlmCallRecord, LlmClient, LlmError
+from analyst.tools.evidence import EvidenceStore
 
 NodeFn = Callable[[AnalystState], dict[str, Any] | Awaitable[dict[str, Any]]]
 Schemas = Callable[[InterpretationPlan], Mapping[str, Any] | str]
@@ -151,13 +154,78 @@ def recheck_decline(state: AnalystState, result: Any, counters: Counters, llm: A
     )
 
 
+def substitute_offer(asked: str, reply: Any, lines: list[str]) -> Clarification | None:
+    """A one-option clarification when a "not covered" decline offers the nearest table.
+
+    The decline stays a decline (outcome `declined`): the reply says the asked measure is not
+    held and that the offered one differs. The option is the table's own catalogue line, so a
+    "yes" becomes a complete question about that table with no model call. Only a table of the
+    catalogue, offered with a question in the reply, is kept (backlog of 14 Dec 2026, run
+    1685a77c: "employment rate" was declined although the unemployment rate is held)."""
+    table = (getattr(reply, "closest_table", None) or "").strip()
+    text = str(getattr(reply, "reply", "") or "")
+    descriptions = dict(line.split(": ", 1) for line in lines if ": " in line)
+    if not table or table not in descriptions or "?" not in text:
+        return None
+    return Clarification(
+        original_question=asked,
+        question=text.strip(),
+        options=[f"Show the {descriptions[table]} instead"],
+    )
+
+
+# The tool that produced each outcome of an earlier turn, for the router's "Previous tool".
+OUTCOME_TOOL = {
+    "answered": "run_sql",
+    "charted": "make_chart",
+    "described": "describe_table",
+    "searched": "search_catalog",
+    "explained": "explain_result",
+    "clarifying": "ask_clarification",
+    "declined": "decline_not_covered",
+}
+
+
+def _request_text(plan: InterpretationPlan, rows: int) -> str:
+    """The earlier request in the form of Kev's training contexts: "the unemployment rate in
+    Kerala, 2017-18 to 2021-22; a 5-row result table was returned." (kev_generate._result)."""
+    labels = [re.sub(r"(?<=[A-Za-z)%])\d+\b", "", i.label) for i in plan.indicators]
+    labels = [re.sub(r"\s*\((?:%|Rs\.?|per cent)\)\s*$", "", lab).strip() for lab in labels]
+    what = " and ".join(lab[:1].lower() + lab[1:] for lab in labels) or plan.dataset_id
+    places = [p.name for p in plan.places]
+    where = ", ".join(places) or (f"all {plan.all_places_level}s" if plan.all_places_level else "")
+    periods = [w.label for w in plan.periods]
+    when = f"{periods[0]} to {periods[-1]}" if len(periods) > 2 else " and ".join(periods)
+    text = f"the {what}" + (f" in {where}" if where else "") + (f", {when}" if when else "")
+    return f"{text}; a {rows}-row result table was returned."
+
+
+def router_context(state: AnalystState) -> RouterContext:
+    """What the router knows of the conversation: whether a result exists, the request that
+    produced it and the tool of the last turn. Before 15 Dec 2026 only `has_result` was filled,
+    so a follow-up showed Jev and Kev "Previous request: None Previous tool: None"."""
+    if state.prior_result_ref is None:
+        return RouterContext(has_result=False)
+    last = state.history[-1] if state.history else {}
+    previous_tool = OUTCOME_TOOL.get(str(last.get("outcome")))
+    prior_turn: str | None = None
+    with contextlib.suppress(Exception):  # the context is a hint: it never stops a run
+        bundle = EvidenceStore().get(state.prior_result_ref)
+        if bundle is not None:
+            prior_turn = f"The user asked for {_request_text(bundle.plan, bundle.result.row_count)}"
+    if prior_turn is None and last:
+        asked = last.get("standalone_question") or last.get("question")
+        prior_turn = f"The user asked: {asked}" if asked else None
+    return RouterContext(has_result=True, prior_turn=prior_turn, previous_tool=previous_tool)
+
+
 def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
     """Return the model-backed graph nodes built on the given dependencies."""
     llm = deps.llm
 
     async def route(state: AnalystState) -> dict[str, Any]:
         """Decide tool and domain for the question."""
-        context = RouterContext(has_result=state.prior_result_ref is not None)
+        context = router_context(state)
 
         async def body(counters: Counters) -> dict[str, Any]:
             """Call the router and record its decisions."""
@@ -376,6 +444,9 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
         if reply.kind == "not_covered":
             update = control_nodes.decline_and_log_data_request(state)
             update.update(response_text=reply.reply.strip())
+            offer = substitute_offer(asked, reply, lines)
+            if offer is not None:  # "yes" next turn picks the offered table (clarify_reply)
+                update["pending_clarification"] = offer
         else:
             text = reply.reply.strip()
             if reply.kind == "personal_distress":
@@ -419,7 +490,12 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
         )
         try:
             reply, record = await replies.awrite_description(
-                state.question, tables, cards, llm, counters, state.history[-2:]
+                state.question,
+                tables,
+                cards,
+                llm,
+                counters,
+                state.history[-state.config.limits.history_turns :],
             )
         except (LlmError, ValueError) as error:
             update = control_nodes.describe_from_metadata(ordered)
@@ -467,7 +543,12 @@ def make_model_nodes(deps: ModelNodeDependencies) -> dict[str, NodeFn]:
         counters = state.counters.model_copy()
         try:
             reply, record = await replies.awrite_description(
-                state.question, [documentation], [], llm, counters, state.history[-2:]
+                state.question,
+                [documentation],
+                [],
+                llm,
+                counters,
+                state.history[-state.config.limits.history_turns :],
             )
         except (LlmError, ValueError) as error:
             update = control_nodes.explain_from_evidence(state)

@@ -4,6 +4,68 @@ Entries follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions track the evaluation ladder: `v0` baseline through `v6` retraining and
 recalibration, as defined in [docs/milestones/Milestone1_Report.md](docs/milestones/Milestone1_Report.md).
 
+## [Unreleased]
+
+Changes after the Milestone 6 submission (branch `feature/m6-feedback-backlog`). They are not part
+of the evaluated system: every reported result comes from `m6-freeze-4` (188f864).
+
+### Fixed
+
+- Charts: a place column with a single value (for example "India" in every row) is no longer used
+  as the chart category, so one place over several periods is drawn by period instead of falling
+  back to a table; a comparison of one place over more than two periods is a line
+  (`tools/charts.py`). Of the 605 records with a chart decision in the 13 final run files, 7 change
+  (4 questions), each from a table to a bar by period that the chart rubric accepts
+  (`scripts/m6fb_chart_rule_impact.py`, `outputs/reports/m6_feedback/chart_rule_impact.md`).
+- Router context on follow-ups: Jev and Kev now see the earlier request and the tool of the last
+  turn, in the format of Kev's training data, instead of "Previous request: None Previous tool:
+  None" (`agents/model_nodes.router_context`); the router state is logged in `decisions.state_text`.
+- A "not covered" decline that names a catalogue table with a close but different measure (an
+  employment rate asked; the unemployment rate held) now offers that table: the reply says the
+  measures differ, and a one-option clarification is saved so that "yes" asks for it with no model
+  call. The outcome stays a decline (`agents/model_nodes.substitute_offer`, prompt `decline.v2`).
+
+### Added (final project review)
+
+- Domain tags on the page (Labour, Agriculture, Rainfall, Prices and Economy, Health, Crime): each
+  opens the tables of the domain with their measures and units, attributes, periods and places,
+  built by code from the published tables (`tools/domain_guide.py`, `configs/domains.yaml`,
+  `GET /api/domains`); example questions per domain.
+- Five-turn conversations: one setting, `limits.history_turns: 5` (`configs/agent.yaml`), for
+  memory, intent, descriptions and explanations (descriptions and explanations had the last two);
+  the page numbers the turns.
+- Monitoring: `GET /api/metrics?hours=N` (`src/analyst/monitoring.py`; outcomes, failure causes,
+  latency, model calls, tokens, cost, routing backends, thresholds broken),
+  `deployment/check_health.sh` for cron, and a Docker health check for the API.
+- Rate-limit and daily-cap counters in SQLite (`LIMITS_STORE`), shared by API workers and kept
+  across restarts (they were in process memory).
+- Regression check of the post-freeze changes: one live run of v5 on the 140 test and 39 held-out
+  items, inside the range of the three frozen runs (success 0.800 and 0.795); 13 declines now offer
+  a table, about half of them loose matches (`scripts/m6fb_regression.py`,
+  `outputs/reports/m6_feedback/regression.md`).
+- Final report: Section 9.5 (response to the final review); the evaluated (Kev) and deployed (Jev)
+  configurations compared in Section 8.1; limitations and future work on redundancy, shared state
+  and unfamiliar data.
+
+### Added
+
+- `scripts/m6fb_objectives_vs_m1.py`: the objectives in the form of the Milestone 1 plan from the
+  committed runs (v0-v5 on the 60 common items, EX with a paired interval, badge ECE with a
+  bootstrap interval); output `outputs/reports/m6_feedback/`.
+- LLM judge on the human rating scales, scored against the two raters
+  (`evaluation/llm_judge.py`, prompt `judge.v1`, `scripts/m6fb_llm_judge.py`); not yet run.
+- Jev verifier for plan errors: labelling sheet of 200 development answers
+  (`data/labels/verifier_m6fb/`, not yet labelled), Jev scoring, calibration fitted on development
+  labels and evaluation on held-out answers (`scripts/m6fb_jev_verifier.py`); not yet run.
+- Final report: Section 7.10 (objectives measured against the Milestone 1 plan, departures from
+  the plan, the zero-shot Jev verifier result) and future-work items for a calibrated verifier, an
+  LLM judge and ablations.
+
+### Changed
+
+- Documentation brought in line with the code and the reports (run deadline 75 s, version
+  descriptions, prompt versions, API routes and tool values, evaluation set sizes).
+
 ## [Milestone 6] - 2026-12-10
 
 ### Added
@@ -40,6 +102,10 @@ recalibration, as defined in [docs/milestones/Milestone1_Report.md](docs/milesto
 
 - Intent prompt `intent_gepa.v3`; inflation base period, bale checks and period labels from the
   development check (`m6-freeze-2`); off-topic reply text (`m6-freeze-3`).
+- Abstention-precision fixes (`m6-freeze-4`, 188f864): run deadline 45 s to 75 s; a question
+  whether data exists goes to catalogue search (`control_nodes.asks_which_data_exists`); a "no table
+  fits" decline on a data question is asked once more at a higher thinking level
+  (`model_nodes.recheck_decline`).
 
 ## [Milestone 5] - 2026-11-26
 

@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from analyst.agents.graph import invoke_graph
+from analyst.agents.memory import ConversationMemory
 from analyst.agents.model_nodes import ModelNodeDependencies, make_model_nodes
 from analyst.agents.state import AnalystState, RunConfig
 from analyst.contracts import IndicatorRef, InterpretationPlan, PeriodWindow, UnresolvedSlot
@@ -368,3 +369,41 @@ def test_an_explain_request_that_asks_for_figures_continues_as_a_query(
     )
     assert state.outcome == "answered"
     assert [r.purpose for r in state.llm_records][:3] == ["route", "describe", "intent"]
+
+
+def test_a_close_measure_is_offered_and_a_yes_picks_it(workdir: Path) -> None:
+    # Run 1685a77c (VM, 14 Dec): "employment rate" was declined although the PLFS unemployment
+    # rate is held. The decline now offers it, saying the measures differ; "yes" picks it.
+    reply = {
+        "kind": "not_covered",
+        "reply": "An employment rate is not in the catalogue; the request has been noted. The "
+        "closest is the PLFS unemployment rate by State, 2017-18 to 2021-22, which is a "
+        "different measure. Would you like the unemployment rate instead?",
+        "closest_table": "plfs_state_ur_usual_status",
+    }
+    asked = "Compare employment rates of the last 5 years"
+    state, _ = run(DECLINE_ROUTE, NO_FIT, reply, question=asked)
+    assert (state.outcome, state.outcome_cause) == ("declined", "not_covered")
+    assert "different measure" in state.response_text
+    pending = state.pending_clarification
+    assert pending is not None and len(pending.options) == 1
+    assert pending.options[0].startswith("Show the PLFS unemployment rate (%)")
+    assert pending.original_question == asked
+    saved = ConversationMemory().get(state.conversation_id)["pending_clarification"]
+    assert saved["options"] == pending.options
+
+    from analyst.agents.clarify_reply import read_reply
+
+    reading = read_reply("yes", pending)
+    assert reading.kind == "option" and reading.option == pending.options[0]
+    assert reading.question.endswith(f"Answer: {pending.options[0]}")
+
+
+def test_an_offer_of_a_table_outside_the_catalogue_is_dropped(workdir: Path) -> None:
+    reply = {
+        "kind": "not_covered",
+        "reply": "Employment is not in the catalogue. Would you like jobs data instead?",
+        "closest_table": "made_up_table",
+    }
+    state, _ = run(DECLINE_ROUTE, NO_FIT, reply, question="Employment rate in Kerala?")
+    assert state.outcome == "declined" and state.pending_clarification is None

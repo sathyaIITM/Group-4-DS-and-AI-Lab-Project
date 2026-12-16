@@ -287,6 +287,20 @@ def score_all() -> list[tuple[Path, Path]]:
             ROOT / REPORTS / "m6f4_split_error_categories.json",
         ),
         (["scripts/m6_rating.py", "score"], ROOT / "outputs/reports/m6_rating/rating_m6.json"),
+        # After the submission: objectives in the form of the Milestone 1 plan (final report,
+        # Section 7.10) and the effect of the later chart-rule change on the recorded charts.
+        (
+            ["scripts/m6fb_objectives_vs_m1.py"],
+            ROOT / "outputs/reports/m6_feedback/objectives_vs_m1.json",
+        ),
+        (
+            ["scripts/m6fb_chart_rule_impact.py"],
+            ROOT / "outputs/reports/m6_feedback/chart_rule_impact.json",
+        ),
+        (
+            ["scripts/m6fb_regression.py"],
+            ROOT / "outputs/reports/m6_feedback/regression.json",
+        ),
     ]
     for args, target in fixed:
         if not target.exists():

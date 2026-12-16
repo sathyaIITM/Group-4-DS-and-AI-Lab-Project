@@ -11,7 +11,9 @@ DS & AI Lab, Generative AI track. Group 4.
 | Sathya Prakash | 21f1006001 | T3 Model and Evaluation |
 | Ashmit Ghose | 24f1001827 | T4 Operations and Deployment |
 
-Repository: https://github.com/sathyaIITM/Group-4-DS-and-AI-Lab-Project. Date: 10 December 2026.
+Repository: https://github.com/sathyaIITM/Group-4-DS-and-AI-Lab-Project. Date: 10 December 2026; revised 15 December 2026 (Sections 2, 3.2, 3.3, 6.5, 7.5, 7.10, 8.3, 8.4 and 9: corrections, and
+measurements in the form of the Milestone 1 plan from the committed runs; the evaluated results are
+unchanged).
 
 ---
 
@@ -32,11 +34,12 @@ calibration error of 0.024. Each answer carries an Evidence and Data Provenance 
 the execution record: source and version, indicator, place and period, filters and calculations,
 the query and its result, the comparison set for rankings, quality flags and missing data, and
 the trace of every number. On a frozen test set of 140 questions, end-to-end success rose from
-0.650 (Milestone 4 design with Milestone 5 fixes) to 0.700 (prompt-optimised version) and
+0.650 (Milestone 4 design with Milestone 5 fixes) to 0.690 (prompt-optimised version) and
 0.814 for the final version (mean of three runs; 0.829 on 39 held-out items), significantly above
 both earlier versions, with incorrect answers, unnecessary declines and unnecessary clarifications
 reported separately (11.3, 2.7 and 4.0 a run). The system is
-deployed as a web application and a REST API at https://35.200.220.121.sslip.io.
+deployed as a web application and a REST API at https://35.200.220.121.sslip.io (running for
+reviews; the virtual machine may be stopped at other times).
 
 ---
 
@@ -62,13 +65,13 @@ were set in Milestone 1:
 
 | Objective | Target |
 | --- | --- |
-| O1 Execution accuracy | Measured against the gold query of each test question |
+| O1 Execution accuracy | Above v0 (provisional: at least 10 points), measured against the gold query of each test question |
 | O2 Claim support | At least 0.95 of the claims in released answers supported by the result |
-| O3 Calibration | Expected calibration error at most 0.10 |
+| O3 Calibration | Expected calibration error of the confidence badge at most 0.10, with a bootstrap interval |
 | O4 Abstention precision | At least 0.85 of the declines, clarifications and abstentions justified |
 | O5 Latency | First event within 1.5 s; 95th-percentile total within 20 s |
-| O6 Cost | Reported per answer |
-| O7 Measured improvement | Significant gains across versions on a frozen test set |
+| O6 Cost | Cost per answered question and model calls per answer lower than v0 |
+| O7 Measured improvement | Every version and mechanism reported (change in accuracy, calibration, calls and cost); significant gains on a frozen test set |
 | O8 Chart appropriateness | At least 0.90 of charts appropriate |
 
 ### 3.3 Approach
@@ -81,7 +84,8 @@ values, and checks every number and claim in the narration against the result. R
 (which step comes next, which topic a message belongs to) are taken by small decision models whose
 confidence is calibrated, so that an uncertain decision can be passed to a stronger model. The
 agent improves through measured versions (v0 to v5) on a frozen test set, each adding one
-component, and through offline, human-approved retraining and recalibration.
+component. Offline, human-approved retraining and recalibration after drift (v6) was planned and
+not carried out (Section 9.3).
 
 ### 3.4 Contributions
 

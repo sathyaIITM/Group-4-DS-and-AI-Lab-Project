@@ -6,6 +6,14 @@ implementation contract for the LangGraph agent in `src/analyst/agents/`. Choice
 to be set on the dev set, not results. Version 0.3 closes the second review of 5 November
 2026 (change table after Section 2).
 
+**Built system (note of 15 December 2026).** This is the design contract as of Milestone 3 and is
+kept unchanged as a record. The built system differs where later milestones decided so; the
+current description is [`../technical_doc.md`](../technical_doc.md). The main differences: v5
+verifies answers with deterministic rules (number trace, claim and intent check), not with a Jev
+verifier or an LLM-judge fallback, because a zero-shot Jev verifier was weak (AUROC 0.547, final
+report Section 7.10), so the cause `verifier_unavailable` is defined but never set; Kev takes the domain decision only
+and Jev the tool decision; the run deadline is 75 s, not 30 s; v6 was not built.
+
 ## 1. Scope
 
 The graph turns one user message into one of ten outcomes (the `Outcome` values of Section

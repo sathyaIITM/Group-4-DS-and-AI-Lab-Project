@@ -2,7 +2,8 @@
 
 This section reports the final evaluation of the agent (Milestone 5 method, extended in Milestone 6)
 and the objectives O1 to O8 set in Milestone 1. Every figure comes from a committed file under
-`outputs/`, produced by the command named with it; the runs are listed in Appendix A.
+`outputs/`, produced by the command named with it; the runs and commands are listed in the README,
+section "Reproducing the results", and `python scripts/reproduce.py` re-scores them.
 
 ### 7.1 Evaluation design
 
@@ -95,14 +96,14 @@ mean falls short by 0.003; on the held-out set it is 0.884 (runs 0.909, 0.909, 0
 
 | Objective | Target | Final measurement | Result |
 | --- | --- | --- | --- |
-| O1 Execution accuracy | Set after v0; report | End-to-end success 0.814 on 140 test items (M5 best 0.700); 0.829 on the 39 held-out items; precision of released answers 0.852-0.884 | Reported |
-| O2 Claim support | At least 0.95 | Deterministic check: 1.000 of released answers in each run (intent aligned 0.988-0.989); human rating 0.95 on 30 answered rows, two raters (Section 7.8) | Met (human rating at the threshold) |
-| O3 Calibration | ECE at most 0.10 | Kev domain decision 0.024 (human labels); confidence badge 0.067 on the test runs and 0.033 on the held-out set (levels out of order, Section 7.6) | Met |
+| O1 Execution accuracy | Execution accuracy (EX) above v0; provisional target at least 10 points over v0 (Milestone 1) | EX on the 60 items every version ran: v0 0.417, v5 0.625, +0.208 (95% interval +0.025 to +0.383; Section 7.10). Primary measure since Milestone 3: end-to-end success 0.814 on 140 test items (v3 0.690); 0.829 on the 39 held-out items; precision of released answers 0.852-0.884 | Met (EX +21 points over v0; the lower end of the interval is below 10 points) |
+| O2 Claim support | At least 0.95 | Human rating 0.95 on 30 answered rows, two raters, no adjudicator (Section 7.8; Milestone 1 planned 100 answers and a third rater); deterministic check 1.000 of released answers in each run (intent aligned 0.988-0.989), which is not independent evidence: the same check gates release in v5 | Met at the threshold (human rating) |
+| O3 Calibration | ECE of the confidence badge at most 0.10, with a bootstrap interval | Confidence badge 0.067 on the test runs (95% interval 0.027-0.135) and 0.033 on the held-out set (0.008-0.127); levels out of order (Section 7.6). Kev domain decision 0.024 on human labels (0.023 before temperature scaling) and 0.080 inside the agent (Milestone 5, 140 test questions) | Met for the point estimates; the intervals reach above 0.10 |
 | O4 Abstention precision | At least 0.85 | 0.847 on the test set (runs 0.829, 0.854, 0.857; `m6-freeze-3`: 0.764); 0.884 on the held-out set | Partly met: two of three test runs and the held-out mean |
 | O5 Latency | First event at most 1.5 s; p95 at most 20 s | Deployed: first event p95 0.97 s (one of 20 at 1.64 s); turn p95 10.7 s | Met (first event at the 95th percentile) |
-| O6 Cost per answer | Report | Deployed: USD 0.0119 per question (58 live questions); final evaluation runs USD 0.025-0.026 per answered question (M5: 0.024-0.027) | Reported |
-| O7 Measured improvement | Significant gain on a frozen test set | v5 against v4: +0.132, p = 0.016; against v3: +0.124, p = 0.0009 (McNemar, 140 items) | Met |
-| O8 Chart appropriateness | At least 0.90 | Independent rubric: 1.000 (260 of 260 released answers); human rating 0.98 on 30 rows, two raters (Section 7.8) | Met |
+| O6 Cost per answer | Cost per answered question and model calls per answer lower than v0 | On the 60 items every version ran: model calls per answered question 8.75 (v0) to 5.13 (v5); cost per answered question USD 0.0269 to 0.0250 (Section 7.10). Deployed: USD 0.0119 per question (58 live questions); final evaluation runs USD 0.025-0.026 per answered question (M5: 0.024-0.027) | Met for calls (41 per cent fewer); cost 7 per cent lower, within the range of runs |
+| O7 Measured improvement | Every version and mechanism reported: change in EX, ECE, calls and cost (Milestone 1); a significant gain on a frozen test set | Every version v0 to v5 on one common item set (Section 7.10); v5 against v4: +0.132, p = 0.016; against v3: +0.124, p = 0.0009 (McNemar, 140 items). Mechanisms were added cumulatively; no one-at-a-time ablation was run | Met for versions; not met for mechanisms |
+| O8 Chart appropriateness | At least 0.90, two raters on 100 answers with a third to adjudicate (Milestone 1) | Human rating 0.98 on 30 rows, two raters, no adjudicator (Section 7.8); independent rubric 1.000 (260 of 260 released answers) | Met, on a smaller sample than planned |
 
 ### 7.6 Calibration of the confidence badge (O3)
 
@@ -198,3 +199,96 @@ into attempts. What remains is mostly incorrect answers (11 a run) whose query p
 way the checks cannot see, and questions now asked about or answered where a decline was expected;
 these set the direction of the future work (Section 9). Abstention precision reaches the target in
 two of three test runs and on the held-out set, but its test mean (0.847) is 0.003 short of it.
+
+### 7.10 Measured against the Milestone 1 plan
+
+Some objectives above were reported in a different form from the one the Milestone 1 plan set
+(`docs/milestones/Milestone1_Report.md`, Section 9). This section measures them in the planned
+form from the committed runs, with no new model call
+(`python scripts/m6fb_objectives_vs_m1.py`, output
+`outputs/reports/m6_feedback/objectives_vs_m1.{json,md}`), and states where the work departed from
+the plan.
+
+**One ladder for every version.** Versions v0 to v2 were run only on the 60 continuity items in
+Milestone 4, so the ladder is measured on those 60 items for every version, with scorer v2: the
+records of v0 to v2 hold no plan or evidence fields, which scorer v3 needs. All runs are scored
+against the gold as validated in Milestone 5, so the v0 to v2 values differ by up to 0.025 from the
+Milestone 4 report. Mean over runs (range):
+
+| Measure (60 items, scorer v2) | v0 | v1 | v2 | v3 | v4 | v5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Success | 0.683 | 0.689 | 0.694 | 0.767 | 0.758 | 0.811 (0.767-0.850) |
+| Execution accuracy (EX) | 0.417 | 0.500 | 0.608 | 0.633 | 0.675 | 0.625 (0.600-0.650) |
+| Abstention precision | 0.610 | 0.544 | 0.568 | 0.725 | 0.757 | 0.810 |
+| Model calls per answered question | 8.75 | 8.56 | 6.05 | 5.44 | 5.39 | 5.13 |
+| Cost per answered question (USD, est.) | 0.0269 | 0.0296 | 0.0190 | 0.0246 | 0.0238 | 0.0250 |
+| Latency p95 (s) | 13.0 | 11.9 | 10.0 | 17.7 | 17.3 | 15.4 |
+| Runs | 3 | 3 | 3 | 3 | 2 | 3 |
+
+- **O1 (EX over v0).** On the 40 answer items, v5 against v0: +0.208 (bootstrap 95% interval
+  +0.025 to +0.383); v2 against v0 +0.192 (+0.058 to +0.333); v5 against v2 +0.017 (-0.100 to
+  +0.133). The provisional target of 10 points is met by the point estimate from v2 on. Execution
+  accuracy stopped rising after v2: the later versions gained mainly by choosing the right action
+  (answer, clarify, decline), which EX does not measure; end-to-end success, the primary measure
+  since Milestone 3, captures both.
+- **O3 (bootstrap interval).** The badge ECE with an item-level bootstrap (2,000 resamples, all runs
+  of an item together) is 0.067 (0.027 to 0.135) on the test runs and 0.033 (0.008 to 0.127) on the
+  held-out runs. Both point estimates meet the target; neither interval excludes values above 0.10,
+  because only 90 and 24 items produced answers. Inside the agent Kev's domain ECE was 0.080
+  (Milestone 5, 140 test questions, `outputs/reports/m5_agent_analyses.json`), against 0.024 on the
+  human-labelled messages; temperature scaling improved the log loss (0.0805 to 0.0801) but not the
+  ECE (0.023 before, 0.024 after).
+- **O6 (against v0).** Model calls per answered question fell by 41 per cent (8.75 to 5.13); the
+  estimated cost per answered question fell by 7 per cent (0.0269 to 0.0250), within the range of
+  runs, because the v5 calls are longer (retrieved context, a recheck of declines).
+- **O7 (every version and mechanism).** The table above reports every version; the mechanisms were
+  added cumulatively and no one-at-a-time ablation (experiment E5) was run, so the effect of each
+  mechanism inside a version is not separated.
+
+**Departures from the plan.**
+
+| Planned in Milestone 1 | Done | Reason or consequence |
+| --- | --- | --- |
+| Frozen test set of 200 questions, at least 20 unanswerable | 140 test items (16 expected declines, 20 expected clarifications) and 39 held-out items | Fewer items than planned, each validated against the written rules; the 95% interval of one run is about 0.72 to 0.86 (Section 7.2) |
+| v4: Kev replaces the LLM for tool selection and domain | Kev takes the domain decision only; tool selection stays on Jev | The joint model gained on tool selection offline but not inside the agent (Section 6.3) |
+| v5: calibrated verification by Jev (E4: 150-200 human-labelled instances, against execution-agreement voting and an LLM judge) | Deterministic number, claim and intent checks; no LLM judge in the evaluated system (one was built after the submission and not adopted, below) | A zero-shot Jev verifier separated correct from wrong answers only weakly (below) |
+| v6: retraining and recalibration after drift (E6) | Not done; `configs/inference.yaml` keeps a `v6` entry equal to v5 | Section 9.3, item 5 |
+| E5: one-at-a-time ablations | Not run | O7 is met for versions, not mechanisms |
+| O2 and O8: two raters on 100 answers, a third to adjudicate | Two raters on 50 answers (30 answered rows for claims and charts), no adjudicator | Kappa is 0.00 on both binary scales because rater A marked every row 1 (Section 7.8) |
+
+**The zero-shot Jev verifier (why v5 verifies with rules).** In Milestone 5 a Jev verifier was
+tried as a component (`python scripts/v5_verifier_check.py`; per-answer scores
+`outputs/predictions/v5_verifier_v4_r1.jsonl`; summary
+`outputs/reports/v5_verifier_component.json`; Milestone 5 report, Appendix I.4). The evaluation set
+was the 75 answers that v4 released in its first test runs (55 of the 100 items of
+`m5_test_v4_r1` and 20 of the 40 items of `m5_test_t1_v4_r1`; declines, clarifications and other
+non-answers were dropped, which is why the item ids are not consecutive). An answer was labelled
+correct when it passed every scorer v3 check: 60 correct, 15 wrong. The verifier's AUROC was 0.547;
+at a cut-off of 0.5 it flagged 6 of the 15 wrong answers and 19 of the 60 correct ones, raising the
+precision of released answers only from 0.80 to 0.82 while withholding a third of them. The test
+items had been seen before the check was written and only 15 answers were wrong, so 0.547 is an
+indicative, not a held-out, figure. The verifier was therefore not adopted, and v5 and v6 verify
+with rules (`configs/inference.yaml`).
+
+**An LLM judge against the human raters (after submission).** Experiment E4 planned an LLM judge,
+scored against human labels. It was built after the submission and run once on the 50 answers the
+two raters scored, with the same written scales and the same view of each answer (no gold), on a
+larger model than the one that wrote the answers (`gemini-3.8-flash`; prompt `judge.v1`;
+`python scripts/m6fb_llm_judge.py run`, then `score`; USD 0.06; output
+`outputs/reports/m6_feedback/llm_judge.{json,md}`, ratings
+`outputs/predictions/llm_judge_rating_m6.jsonl`). The adoption rule, fixed before the run, was
+agreement with each rater at least as high as the raters' agreement with each other.
+
+| Scale | Judge and rater A (exact, kappa) | Judge and rater B | Rater A and rater B |
+| --- | --- | --- | --- |
+| Accuracy (0-2), 50 rows | 0.74, 0.34 | 0.74, 0.38 | 0.78, 0.45 |
+| Claims supported (0-1), 30 rows | 1.00, undefined | 0.90, 0.00 | 0.90, 0.00 |
+| Chart appropriate (0-1), 30 rows | 0.96, 0.00 | 0.92, -0.04 | 0.97, 0.00 |
+| Usefulness (0-2), 45 rows | 0.71, 0.35 | 0.64, 0.37 | 0.69, 0.34 |
+
+The judge meets the rule on no scale and is not adopted as a scorer: on accuracy it agrees with
+each rater less than the raters agree with each other, and on usefulness its exact agreement with
+rater B is lower. It is also stricter than both raters on the shorter half of the responses (mean
+accuracy 1.28 against 1.44 and 1.52); 15 of those 25 responses are clarifications or declines. The two binary
+scales cannot separate the judge from the raters, for the same reason as in Section 7.8 (almost
+every row is rated 1).

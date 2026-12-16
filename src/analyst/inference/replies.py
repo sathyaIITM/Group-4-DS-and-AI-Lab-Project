@@ -42,6 +42,9 @@ class DeclineReply(BaseModel):
 
     kind: DeclineKind
     reply: str
+    # decline v2: the catalogue table with the nearest measure, offered instead ("employment
+    # rate" -> the PLFS unemployment rate); None when no table is close.
+    closest_table: str | None = None
 
 
 class DescribeReply(BaseModel):

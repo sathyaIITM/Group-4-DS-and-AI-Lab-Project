@@ -30,6 +30,7 @@ hosted_llm:
     decline: 800              # 2026-11-19: thinking used about 290 tokens even at minimal
     describe: 1200            # 2026-11-19: a 300 cap cut the reply after the thinking
     reflect: 6000             # GEPA reflection (v3 prompt optimisation): a full new instruction
+    judge: 600                # LLM judge of answers (evaluation only, scripts/m6fb_llm_judge.py)
   # Reasoning ("thinking") per call purpose, sent as reasoning_effort (maps to thinking_level
   # on Gemini 3). Starting values, to be tuned on e2e_dev. Thinking tokens are billed as output.
   thinking:
@@ -43,6 +44,7 @@ hosted_llm:
       decline: minimal
       describe: minimal
       reflect: low              # GEPA reflection, on the large tier
+      judge: low                # LLM judge (evaluation only), on the large tier
     on_regenerate:              # a query regenerated after a failed result check
       sql: low                  # medium until 19 Nov: about 10 s against a 12 s timeout
       intent: medium            # M6 O4 fix: a "no table fits" decline on a data question, asked again

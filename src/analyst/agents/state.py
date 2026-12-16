@@ -81,6 +81,9 @@ class Limits(BaseModel):
     routing_floor: float | None = None  # not used by any rule (review item P8)
     shortcut_threshold: float | None = None  # decline and early-clarification shortcuts
     answer_threshold: float | None = None  # unused before v5
+    # Earlier turns kept per conversation and shown to the intent, description and explanation
+    # calls (final review, 15 Dec 2026: five turns; description and explanation had two).
+    history_turns: int = 5
 
 
 class RagPaths(BaseModel):

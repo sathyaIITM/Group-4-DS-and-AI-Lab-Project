@@ -33,14 +33,17 @@ text must be written (query intent, SQL, narration, clarifying questions).
 ## Status
 
 Milestone 6 (deployment and documentation, final report) is submitted on 10 December 2026. The
-agent is deployed at https://35.200.220.121.sslip.io from the code-freeze tag `m6-freeze-4`.
+agent is deployed at https://35.200.220.121.sslip.io from the code-freeze tag `m6-freeze-4`; the
+virtual machine runs for reviews and may be stopped at other times. Every reported result comes
+from `m6-freeze-4`; changes made after it are listed in [CHANGELOG.md](CHANGELOG.md) under
+"Unreleased" and are not part of the evaluated system.
 
 | Area | State |
 | --- | --- |
 | Data catalogue | 14 tables frozen, 723,169 observations, built by a configuration-driven pipeline; reference files for place resolution (IMD sub-divisions, aliases, duplicate district names) |
-| Ground truth | 230 development and test items validated against written expected-action rules; 10 corrected, 7 rules added |
+| Ground truth | 140 test, 39 held-out and 90 development items validated against written expected-action rules (Milestone 5: 10 items corrected, 7 rules added); 42 development items added in Milestone 6 (`e2e_dev_m6`) are not marked validated |
 | Agent | LangGraph graph, built and tested; runs end to end with Gemini on Vertex AI |
-| Versions measured | v0-v2 (Milestone 4); v2 with the Milestone 5 fixes, v3 (GEPA-optimised intent prompt) and v4 (Kev on the domain decision) on 140 test items |
+| Versions measured | v0-v2 (Milestone 4); v2 with the Milestone 5 fixes, v3 (GEPA-optimised intent prompt) and v4 (Kev on the domain decision) on 140 test items; v5 (Milestone 6) on 140 test and 39 held-out items; v0-v5 together on the 60 items every version ran (final report, Section 7.10) |
 | Decision models | Kev-0.8B `ep3_s2` serves the domain decision (passes the gate against Jev); Kev and Laya compared under one matched fine-tuning protocol; tool selection stays on Jev |
 | Agent v5 (Milestone 6) | Code check of every stated number (trace to a result cell or a derived value), claim and intent check, confidence badge shown as a label, Evidence and Data Provenance Report built by code with every answer; asynchronous model calls |
 | Deployment | Docker Compose stack on a Compute Engine VM (Mumbai): Caddy (HTTPS), browser page, FastAPI service, Gemini on Vertex AI through the VM's service account; images built and pushed by GitHub Actions to Artifact Registry; input guardrails, rate limit and daily cap, `/status` |
@@ -81,7 +84,11 @@ deployment are described in [`deployment/README.md`](deployment/README.md); the 
 - **Calibrated decision models:** Kev-0.8B fine-tuned with LoRA for the domain decision, with a
   cascade to a hosted model when unsure.
 - **Confidence label with reasons**, charts chosen by rules, input guardrails, rate limits.
-- **Deployed web app and REST API** (`/ask`, `/stream`, `/status`) with CI/CD to Google Cloud.
+- **Data domain tags** (Labour, Agriculture, Rainfall, Prices and Economy, Health, Crime): each
+  shows its measures and units, attributes, periods and places, built from the published tables.
+- **Five-turn conversations:** follow-ups use the last five turns.
+- **Operational metrics** (`/api/metrics`) and a health check for cron (`deployment/check_health.sh`).
+- **Deployed web app and REST API** (`/api/ask`, `/api/stream`, `/api/status`, `/api/domains`, `/api/metrics`) with CI/CD to Google Cloud.
 - **Reproducible evaluation:** frozen test items with validated gold, three error categories
   reported separately, and one command that re-scores every reported result.
 
@@ -101,20 +108,20 @@ NGO staff and local administrators.
 
 | | Objective | Target |
 | --- | --- | --- |
-| O1 | Execution accuracy on the held-out test set | Above v0, with a 95% interval |
+| O1 | Execution accuracy on the frozen test set | Above v0, with a 95% interval (provisional: at least 10 points) |
 | O2 | Claim support | At least 0.95 |
-| O3 | ECE of the confidence badge | At most 0.10 |
+| O3 | ECE of the confidence badge | At most 0.10, with a bootstrap interval |
 | O4 | Abstention precision | At least 0.85 |
 | O5 | Time to first streamed event; p95 end to end | At most 1.5 s; at most 20 s |
-| O6 | Cost per answered question | Below v0 |
-| O7 | Improvement across versions | Measurable |
+| O6 | Cost per answered question; model calls per answer | Below v0 |
+| O7 | Improvement across versions | Every version and mechanism reported |
 | O8 | Chart appropriateness | At least 0.90 |
 
 ## Architecture
 
 A fixed LangGraph workflow, not an open-ended agent loop. Every path ends in one of six
 terminal outcomes (answer, clarification, decline, abstention, out of scope, system failure),
-and every edge enforces a 45 s deadline and a budget of 8 model calls.
+and every edge enforces a 75 s deadline and a budget of 8 model calls.
 
 ```mermaid
 flowchart LR
@@ -149,8 +156,8 @@ its configuration: [Milestone 4 report](docs/milestones/Milestone4_Report.md), S
 | v2 | v1 plus verified question and SQL examples; Jev routes | Measured |
 | v3 | v2 plus the intent prompt optimised by GEPA on development items | Measured (Milestone 5) |
 | v4 | v3 with fine-tuned Kev `ep3_s2` on the domain decision, cascade to Jev | Measured (Milestone 5) |
-| v5 | Calibrated answer verification and the confidence badge | Milestone 6 (baseline measured in Milestone 5) |
-| v6 | Recalibration and human-approved retraining after drift | Milestone 6 |
+| v5 | v4 plus rule-based answer verification (number trace, claim and intent check), the confidence badge, the provenance report and the abstention fixes; the planned Jev verifier was not adopted (AUROC 0.547) | Measured (Milestone 6) |
+| v6 | Recalibration and human-approved retraining after drift | Not done (`configs/inference.yaml` keeps `v6` equal to v5) |
 
 ## Models
 
@@ -187,7 +194,7 @@ Sources, units and quirks of each table: [docs/specs/candidate_tables.md](docs/s
 
 | Evaluation material | Size | Use |
 | --- | --- | --- |
-| End-to-end sets ([data/eval/](data/eval/)) | Test: 140 items (60 continuity, 40 new, 40 written blind); development: 90 items | End-to-end evaluation of the agent; every item validated against the expected-action rules in [data/eval/README.md](data/eval/README.md) |
+| End-to-end sets ([data/eval/](data/eval/)) | Test: 140 items (60 continuity, 40 new, 40 written blind); development: 132 items; held-out: 39 items | End-to-end evaluation of the agent; every item validated against the expected-action rules in [data/eval/README.md](data/eval/README.md) |
 | Routing data v2 ([data/splits/kev/](data/splits/kev/)) | 1,876 train, 322 calibration, 355 validation | Kev training, calibration and checkpoint selection |
 | `dev_human` ([data/labels/dev_human_v1/](data/labels/dev_human_v1/)) | 198 items, two labellers and an adjudicator; tool labels re-adjudicated under guide 1.1 | Test set for the decision models |
 | `stress_v1` ([data/labels/stress_v1/](data/labels/stress_v1/)) | 80 ambiguous, code-mixed and unfamiliar messages | Calibration of the domain decision on hard cases |
@@ -256,7 +263,7 @@ Cloud project with Vertex AI and a Jev key (`.env.example` lists every variable)
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-python -m pip install -e ".[dev,retrieval,eval]"
+python -m pip install -e ".[dev,retrieval,eval,optimise]"
 cp .env.example .env        # fill in the keys you need; never commit .env
 ```
 
@@ -348,11 +355,12 @@ python scripts/reproduce.py --steps live     # print the paid commands that re-r
 The `results` step re-scores the committed agent runs (`outputs/predictions/m6f4_*`,
 `m6_test140_*`) with the same scorer and scripts as the final report, writes the new reports to
 `outputs/reproduce/` and compares every value with the committed reports in
-`outputs/reports/m6_test/` and `outputs/reports/m6_rating/`. Expected ending:
+`outputs/reports/m6_test/`, `outputs/reports/m6_rating/` and `outputs/reports/m6_feedback/`.
+Expected ending:
 
 ```text
   m6f4_test140_v5_scorer_v3.json                       1518          0
-  ...                                               (14 reports, 0 differing values)
+  ...                                               (17 reports, 0 differing values)
   Headline results (final report, Section 7):
     v5 end-to-end success, 140 test items, mean of 3 runs: 0.814
     v5 abstention precision (O4), per run: 0.829, 0.854, 0.857
@@ -366,6 +374,8 @@ REPRODUCED
 | End-to-end success, error categories, abstention precision (O1, O4, O7) | `reproduce.py --steps results` | Free |
 | Claim support and chart rubric (O2, O8), badge ECE (O3) | `reproduce.py --steps results` | Free |
 | Human rating (O2, O8, kappa) | `reproduce.py --steps results` (`scripts/m6_rating.py score`) | Free |
+| Objectives in the form of the Milestone 1 plan: v0-v5 on common items, EX interval, badge ECE interval (Section 7.10) | `reproduce.py --steps results` (`scripts/m6fb_objectives_vs_m1.py`) | Free |
+| LLM judge against the human raters | `python scripts/m6fb_llm_judge.py run`, then `score` | About USD 0.15 |
 | Kev and Laya decision-model results | `scripts/score_kev_run.sh <run>` on committed predictions (Milestone 4 report, Appendix A) | Free |
 | New agent runs | `reproduce.py --steps live` prints the commands | About USD 2.3 per 140-item run |
 | Kev training | [notebooks/kev_train_t4.ipynb](notebooks/kev_train_t4.ipynb) on a Colab or Kaggle T4 | About 54 minutes per run |
@@ -395,7 +405,7 @@ How the course's recommended structure maps onto this repository:
 | Recommended | Here | Note |
 | --- | --- | --- |
 | `app/` (Streamlit or Gradio app) | `app/ui/` | Static browser page served by Caddy; streams from the API |
-| `api/` (FastAPI or Flask service) | `app/api/` | FastAPI: `/ask`, `/stream`, `/status`, `/healthz`, `/conversations/{id}` |
+| `api/` (FastAPI or Flask service) | `app/api/` | FastAPI, routes under `/api`: `/ask`, `/stream`, `/status`, `/healthz`, `/conversations/{id}`, `/domains`, `/metrics` |
 | `src/` (model and pipeline code) | `src/analyst/` | Package `analyst` (layout below) |
 | `notebooks/` | `notebooks/` | EDA, Kev and Laya training notebooks |
 | `data/` (structure, links or samples) | `data/` | Evaluation sets, splits, labels and samples; the published tables (`data/processed/`) are built by `scripts/run_pipeline.py` or unzipped from the frozen data release |
@@ -407,10 +417,10 @@ How the course's recommended structure maps onto this repository:
 ```
 app/           api (FastAPI service, /ask and /stream), ui (browser page), admin (health check only)
 configs/       agent, model, train, inference and evaluation settings; prompts; table sources
-data/          eval sets, routing splits, human labels, samples (raw and processed not tracked)
+data/          eval sets, routing splits, human labels, samples, frozen data release (raw not tracked)
 docs/          milestone reports and slides, specifications
 infra/         Caddy, database initialisation, deployment notes
-models/        run registry (checkpoints not tracked)
+models/        run registry and the served Kev checkpoint ep3_s2 (other checkpoints not tracked)
 notebooks/     EDA, Kev and Laya training notebooks
 outputs/       committed predictions, reports, figures and logs cited by the reports
 scripts/       data pipeline, agent runner, evaluation and Kev tooling
@@ -470,13 +480,21 @@ Known limitations (final report, Section 9.2; deployment details in
   query is valid; these are most of the remaining incorrect answers.
 - **Evaluation:** the held-out set was written after the fixes by the team, not fully blind; the
   hosted model is not deterministic, so results are given over three runs.
-- **Deployment:** one VM without redundancy; Kev is not hosted (no GPU quota), so the live site
-  routes with Jev; rate limits are counted in memory.
+- **Deployment:** one VM without redundancy (containers restart on failure; the API has a health
+  check); Kev is not hosted (no GPU quota), so the live site routes with Jev, and the end-to-end
+  accuracy of that configuration is not measured (the reported results are for Kev routing);
+  conversation memory, run log and limit counters are SQLite files on the VM (kept across
+  restarts, not shared across machines).
+- **Unfamiliar data:** 14 curated tables; a wrong indicator, place or period with valid SQL gives a
+  wrong answer; robustness on questions from outside the team and on refreshed tables is untested.
 - **Language:** English with Indian place names and some Hinglish; Hindi is not evaluated.
 
-Future work (Section 9.3): checking the resolved plan against the question before execution;
-hosting Kev on a GPU and extending it to the tool decision; recalibration on a refreshed split
-with code-mixed questions; more tables and fresher data; shared storage for limits and memory.
+Future work (Section 9.3): checking the resolved plan against the question before execution,
+with a Jev verifier calibrated on hand-labelled answers; an LLM judge scored against the human
+ratings; one-at-a-time ablations; hosting Kev on a GPU and extending it to the tool decision;
+recalibration on a refreshed split with code-mixed questions; more tables and fresher data; shared
+storage for limits and memory. Departures from the Milestone 1 plan (test-set size, v4 and v5
+scope, v6, ablations, rating sample) are listed in the final report, Section 7.10.
 
 ## Team
 

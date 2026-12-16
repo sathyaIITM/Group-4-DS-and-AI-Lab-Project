@@ -143,3 +143,56 @@ def test_every_checked_number_has_a_trace_entry() -> None:
 def test_plain_numbers_still_work_without_cells() -> None:
     check = verify_numbers("In 2020-21 the total was 12.5 lakh.", [1_250_000])
     assert check.passed and check.trace[0].source == "cell" and check.trace[0].cell is None
+
+
+# --- Identifiers in the source record (16 Dec: prov-08 traced 29.0 but skipped 6.0) -----------
+
+SRS_SHA = "6cd4d7123cb87a7066158de0e29516711bdf7f475c844422a9add3147812fc39"
+
+
+def test_a_hash_or_version_label_is_not_read_as_a_number() -> None:
+    from analyst.tools.units import parse_numbers
+
+    for identifier in (SRS_SHA, "1.0.0+6cd4d712", "version 6cd4d712"):
+        assert [m.text for m in parse_numbers(identifier) if not m.is_period] in ([], ["1.0"])
+    # Ordinary forms are unchanged: an ordinal, a unit written without a space.
+    assert [m.value for m in parse_numbers("the 3rd State, 170kg")] == [Decimal(3), Decimal(170)]
+
+
+def test_a_number_in_the_file_hash_does_not_exempt_a_narrated_number() -> None:
+    """The recorded prov-08 answer: both values must be traced, not only 29.0."""
+    from analyst.agents.tool_nodes import SOURCE_IDENTIFIER_FIELDS
+    from analyst.contracts.evidence import SourceRef
+
+    source = SourceRef(
+        dataset_id="srs_imr_state",
+        title="Infant mortality rate (deaths per 1,000 live births), Sample Registration "
+        "System, by State/UT, 2015-2019",
+        publisher="Office of the Registrar General of India (via Rajya Sabha answer on "
+        "data.gov.in)",
+        source_table="State/UT-wise infant mortality rate (IMR), 2015-2019 (Rajya Sabha "
+        "Session 256, Unstarred Question 730)",
+        licence="Government Open Data License - India",
+        retrieved="2026-11-03",
+        dataset_version="1.0.0+6cd4d712",
+        raw_sha256=SRS_SHA,
+    )
+    narration = (
+        "In calendar year 2019, the infant mortality rate was 29.0 for Bihar and 6.0 for Kerala."
+    )
+    cells = [cell(29.0, 0), cell(6.0, 1)]
+    for descriptor in (
+        str(source.model_dump()),
+        str(source.model_dump(exclude=SOURCE_IDENTIFIER_FIELDS)),
+    ):
+        report = verify_numbers(narration, cells, descriptors=[descriptor])
+        assert [t.text for t in report.trace] == ["29.0", "6.0"]
+        assert report.passed
+
+
+def test_a_wrong_number_that_matches_a_hash_digit_now_fails() -> None:
+    from analyst.agents.tool_nodes import SOURCE_IDENTIFIER_FIELDS
+
+    assert "raw_sha256" in SOURCE_IDENTIFIER_FIELDS
+    report = verify_numbers("Kerala's rate was 6.", [cell(29.0, 0)], descriptors=[SRS_SHA])
+    assert not report.passed and report.unmatched == ["6"]

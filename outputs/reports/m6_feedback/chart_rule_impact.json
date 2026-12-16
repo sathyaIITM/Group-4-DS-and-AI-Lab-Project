@@ -1,0 +1,103 @@
+{
+  "runs": [
+    "m6f4_heldout_t3_v5_r1.jsonl",
+    "m6f4_heldout_t3_v5_r2.jsonl",
+    "m6f4_heldout_t3_v5_r3.jsonl",
+    "m6f4_prov_demo_v5_r1.jsonl",
+    "m6f4_split_t1_v5_r1.jsonl",
+    "m6f4_split_t1_v5_r2.jsonl",
+    "m6f4_split_t1_v5_r3.jsonl",
+    "m6f4_split_v5_r1.jsonl",
+    "m6f4_split_v5_r2.jsonl",
+    "m6f4_split_v5_r3.jsonl",
+    "m6f4_test_v5_r1.jsonl",
+    "m6f4_test_v5_r2.jsonl",
+    "m6f4_test_v5_r3.jsonl"
+  ],
+  "records_with_a_chart_decision": 605,
+  "changed": 7,
+  "questions_changed": 4,
+  "transitions": {
+    "table_only -> bar": 7
+  },
+  "rubric_accepts_all_changes": true,
+  "changes": [
+    {
+      "run": "m6f4_heldout_t3_v5_r3.jsonl",
+      "id": "e2e-711",
+      "question": "Year-on-year inflation in the rural CPI for vegetables in December 2022?",
+      "operation": "lookup",
+      "recorded": "table_only",
+      "now": "bar",
+      "reason": "comparison of more than one value",
+      "rubric_accepts": true,
+      "rubric_detail": "bar fits Shape(rows=2, periods=2, entities=1, units=1, numeric=True)"
+    },
+    {
+      "run": "m6f4_split_t1_v5_r2.jsonl",
+      "id": "e2e-419",
+      "question": "Kerala IMR trend 2015 to 2019",
+      "operation": "trend",
+      "recorded": "table_only",
+      "now": "bar",
+      "reason": "comparison of more than one value",
+      "rubric_accepts": true,
+      "rubric_detail": "bar fits Shape(rows=2, periods=2, entities=1, units=1, numeric=True)"
+    },
+    {
+      "run": "m6f4_split_v5_r2.jsonl",
+      "id": "e2e-056",
+      "question": "Dec 2023 retail inflation for India, combined, year on year?",
+      "operation": "lookup",
+      "recorded": "table_only",
+      "now": "bar",
+      "reason": "comparison of more than one value",
+      "rubric_accepts": true,
+      "rubric_detail": "bar fits Shape(rows=2, periods=2, entities=1, units=1, numeric=True)"
+    },
+    {
+      "run": "m6f4_split_v5_r2.jsonl",
+      "id": "e2e-218",
+      "question": "IMR trend in Rajasthan 2015 to 2019",
+      "operation": "trend",
+      "recorded": "table_only",
+      "now": "bar",
+      "reason": "comparison of more than one value",
+      "rubric_accepts": true,
+      "rubric_detail": "bar fits Shape(rows=2, periods=2, entities=1, units=1, numeric=True)"
+    },
+    {
+      "run": "m6f4_test_v5_r2.jsonl",
+      "id": "e2e-056",
+      "question": "Dec 2023 retail inflation for India, combined, year on year?",
+      "operation": "lookup",
+      "recorded": "table_only",
+      "now": "bar",
+      "reason": "comparison of more than one value",
+      "rubric_accepts": true,
+      "rubric_detail": "bar fits Shape(rows=2, periods=2, entities=1, units=1, numeric=True)"
+    },
+    {
+      "run": "m6f4_test_v5_r2.jsonl",
+      "id": "e2e-218",
+      "question": "IMR trend in Rajasthan 2015 to 2019",
+      "operation": "trend",
+      "recorded": "table_only",
+      "now": "bar",
+      "reason": "comparison of more than one value",
+      "rubric_accepts": true,
+      "rubric_detail": "bar fits Shape(rows=2, periods=2, entities=1, units=1, numeric=True)"
+    },
+    {
+      "run": "m6f4_test_v5_r2.jsonl",
+      "id": "e2e-419",
+      "question": "Kerala IMR trend 2015 to 2019",
+      "operation": "trend",
+      "recorded": "table_only",
+      "now": "bar",
+      "reason": "comparison of more than one value",
+      "rubric_accepts": true,
+      "rubric_detail": "bar fits Shape(rows=2, periods=2, entities=1, units=1, numeric=True)"
+    }
+  ]
+}
