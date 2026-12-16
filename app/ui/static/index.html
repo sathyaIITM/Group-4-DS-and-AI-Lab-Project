@@ -136,6 +136,26 @@ aside h2 { font-size: 11px; margin: 0 0 8px; text-transform: uppercase; letter-s
 footer { max-width: 1280px; margin: 0 auto; padding: 6px 20px 20px; font-size: 12px;
   color: var(--muted); }
 tr.inans td { font-weight: 600; background: rgba(46, 160, 67, 0.14); }
+.domains { max-width: 1280px; margin: 0 auto; padding: 12px 20px 0; display: flex;
+  flex-wrap: wrap; align-items: center; gap: 8px; }
+.domains .lead { font-size: 13px; color: var(--muted); margin-right: 4px; }
+.domains button { font-size: 13px; border-radius: 999px; padding: 4px 12px; }
+.domains button[aria-expanded="true"] { background: var(--accent); color: #fff;
+  border-color: var(--accent); }
+.dpanel { max-width: 1280px; margin: 10px auto 0; padding: 0 20px; }
+.dpanel > div { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 14px 18px; }
+.dpanel h2 { font-size: 15px; margin: 0 0 4px; }
+.dpanel .dsum { color: var(--muted); margin: 0 0 10px; }
+.dtable { border-top: 1px solid var(--line); padding: 10px 0 4px; }
+.dtable h3 { font-size: 14px; margin: 0 0 6px; }
+.dtable dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 3px 12px;
+  margin: 0; font-size: 13px; }
+.dtable dt { color: var(--muted); }
+.dtable dd { margin: 0; }
+.dtable .cav { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+.dtable details summary { cursor: pointer; color: var(--accent); }
+@media (max-width: 700px) { .dtable dl { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -148,6 +168,10 @@ tr.inans td { font-weight: 600; background: rgba(46, 160, 67, 0.14); }
   <span id="mode" class="tag">connecting</span>
   <button id="new" type="button">New conversation</button>
 </header>
+<nav class="domains" id="domains" aria-label="Data domains">
+  <span class="lead">Data available:</span>
+</nav>
+<div class="dpanel" id="dpanel" hidden></div>
 <main>
   <section aria-label="Conversation">
     <div id="thread" aria-live="polite">
@@ -155,7 +179,7 @@ tr.inans td { font-weight: 600; background: rgba(46, 160, 67, 0.14); }
         <p>Ask about employment, prices, rainfall, crime, health, crops or the economy of Indian
           States. Each answer comes with an Evidence and Data Provenance Report: the source table,
           the query, the rows used and where every number comes from. Follow-up questions use the
-          last five turns.</p>
+          last five turns. Click a domain above to see which measures, years and places it holds.</p>
         <div class="chips" id="examples"></div>
       </div>
     </div>
@@ -168,6 +192,7 @@ tr.inans td { font-weight: 600; background: rgba(46, 160, 67, 0.14); }
   <aside>
     <div class="card">
       <h2>This conversation</h2>
+      <p class="muted" id="turns">Follow-up questions use the last five turns.</p>
       <div id="history"><p class="muted">No turns yet.</p></div>
       <div class="meta">id <code id="cid">new</code></div>
     </div>
@@ -245,6 +270,8 @@ const BADGE_TONE = {
 };
 let conversationId = null;
 let busy = false;
+let turnCount = 0;
+const HISTORY_TURNS = 5;  // configs/agent.yaml limits.history_turns
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) {
@@ -447,21 +474,32 @@ function traceRefs(t) {
 }
 
 /* ---------- Answer text with numbers marked ---------- */
-function markedText(text, trace, onMark) {
-  const box = el("div", "answer");
+// Where each traced number stands in the text: the first free occurrence that is a whole number,
+// so "7" never marks the 7 inside "2017" and "6" never marks the 6 inside "6.5" or "16".
+function numberSpans(text, trace) {
   const spans = [];
+  const whole = (at, len) => {
+    const before = text.slice(0, at), after = text.slice(at + len);
+    return !/[\w.]$/.test(before) && !/^(?:\d|[.,]\d)/.test(after);
+  };
   trace.forEach((t, idx) => {
-    if (!has(t.text)) return;
+    if (!t || typeof t.text !== "string" || t.text === "") return;
     let from = 0, at;
     while ((at = text.indexOf(t.text, from)) >= 0) {
-      if (!spans.some((s) => at < s.end && at + t.text.length > s.start)) {
+      const free = !spans.some((s) => at < s.end && at + t.text.length > s.start);
+      if (free && whole(at, t.text.length)) {
         spans.push({ start: at, end: at + t.text.length, idx });
         break;
       }
       from = at + 1;
     }
   });
-  spans.sort((a, b) => a.start - b.start);
+  return spans.sort((a, b) => a.start - b.start);
+}
+
+function markedText(text, trace, onMark) {
+  const box = el("div", "answer");
+  const spans = numberSpans(text, trace);
   let pos = 0;
   for (const s of spans) {
     box.append(document.createTextNode(text.slice(pos, s.start)));
@@ -822,10 +860,15 @@ function renderReply(card, r, stagesBox) {
 function renderHistory(history) {
   const box = $("history");
   box.replaceChildren();
-  if (!arr(history).length) { box.append(el("p", "muted", "No turns yet.")); return; }
-  history.forEach((t) => {
+  const kept = arr(history);
+  $("turns").textContent = turnCount
+    ? `Turn ${turnCount}. Follow-up questions use the last ${Math.min(turnCount, HISTORY_TURNS)} of up to ${HISTORY_TURNS} turns.`
+    : `Follow-up questions use the last ${HISTORY_TURNS} turns.`;
+  if (!kept.length) { box.append(el("p", "muted", "No turns yet.")); return; }
+  const first = turnCount - kept.length + 1;
+  kept.forEach((t, i) => {
     const h = el("div", "hist");
-    h.append(el("div", "", String(t.question || "").split("\n")[0]));
+    h.append(el("div", "", `${first > 0 ? first + i + ". " : ""}${String(t.question || "").split("\n")[0]}`));
     const bits = [(OUTCOME[t.outcome] || [t.outcome])[0], arr(t.places).join(", "),
       arr(t.periods).join(", ")].filter(Boolean);
     h.append(el("div", "m", bits.join(" · ")));
@@ -925,6 +968,7 @@ async function send(question) {
             $("cid").textContent = conversationId.slice(0, 8);
           }
           renderReply(card, payload, stages);
+          turnCount += 1;
           renderHistory(payload.history);
         } else if (name === "error") {
           answered = true;
@@ -955,6 +999,7 @@ $("q").addEventListener("keydown", (e) => {
 });
 $("new").onclick = () => {
   conversationId = null;
+  turnCount = 0;
   $("cid").textContent = "new";
   const intro = el("div", "intro");
   intro.id = "intro";
@@ -984,6 +1029,80 @@ fetch(`${API}/status`).then((r) => (r.ok ? r.json() : Promise.reject())).then((s
   ].filter(Boolean);
   if (bits.length) $("status").textContent = bits.join(" · ");
 }).catch(() => {});
+
+function measureText(i) {
+  const label = String(i.label);
+  const unit = i.unit && !/\([^)]*\)\s*$/.test(label)  // a label ending "(%)" already names it
+    && !label.toLowerCase().includes(String(i.unit).toLowerCase());
+  return `${i.label}${unit ? ` (${i.unit})` : ""}`;
+}
+
+function factsList(t) {
+  const dl = el("dl");
+  const row = (k, v) => {
+    if (!v || (v.nodeType === Node.TEXT_NODE && !v.textContent.trim())) return;
+    dl.append(el("dt", "", k)); const d = el("dd"); d.append(v); dl.append(d);
+  };
+  const inds = arr(t.indicators);
+  const units = [...new Set(inds.map((i) => i.unit).filter(Boolean))];
+  const shown = inds.slice(0, 5).map((i) => measureText(i)).join("; ");
+  let measures = document.createTextNode(shown);
+  if (inds.length > 5) {
+    const more = el("details");
+    more.append(el("summary", "", `${shown}; and ${inds.length - 5} more`));
+    more.append(el("div", "", inds.slice(5).map((i) => measureText(i)).join("; ")));
+    measures = more;
+  }
+  row(`Measures (${inds.length})`, measures);
+  row("Units", document.createTextNode(units.join(", ")));
+  row("Split by", document.createTextNode(arr(t.attributes).map((a) =>
+    `${a.name}: ${a.values.join(", ")}${a.count > a.values.length ? ` and ${a.count - a.values.length} more` : ""}`).join("; ")));
+  const p = t.periods || {};
+  if (p.first) {
+    const span = p.first === p.last ? p.first : `${p.first} to ${p.last}`;
+    row("Time period", document.createTextNode(`${span}${p.count && p.count > 1 ? ` (${p.count} ${p.kind})` : p.kind ? ` (${p.kind})` : ""}`));
+  }
+  row("Places", document.createTextNode(arr(t.geography).map((g) =>
+    g.level === "national" ? "All India" : `${g.places} ${g.label}`).join("; ")));
+  return dl;
+}
+
+function showDomain(d, btn) {
+  const panel = $("dpanel");
+  const open = btn.getAttribute("aria-expanded") === "true";
+  document.querySelectorAll("#domains button").forEach((b) => b.setAttribute("aria-expanded", "false"));
+  if (open) { panel.hidden = true; panel.replaceChildren(); return; }
+  btn.setAttribute("aria-expanded", "true");
+  const box = el("div");
+  box.append(el("h2", "", d.label), el("p", "dsum", d.summary));
+  arr(d.tables).forEach((t) => {
+    const sec = el("div", "dtable");
+    sec.append(el("h3", "", t.title));
+    sec.append(factsList(t));
+    if (t.publisher) sec.append(el("p", "cav", `Source: ${t.publisher}`));
+    arr(t.caveats).forEach((c) => sec.append(el("p", "cav", c)));
+    box.append(sec);
+  });
+  if (arr(d.examples).length) {
+    const chips = el("div", "chips");
+    d.examples.forEach((q) => chips.append(button(q, () => { panel.hidden = true; btn.setAttribute("aria-expanded", "false"); send(q); }, "")));
+    box.append(el("p", "dsum", "Try:"), chips);
+  }
+  panel.replaceChildren(box);
+  panel.hidden = false;
+}
+
+fetch(`${API}/domains`).then((r) => (r.ok ? r.json() : Promise.reject())).then((body) => {
+  const bar = $("domains");
+  arr(body.domains).forEach((d) => {
+    const b = button(d.label, () => showDomain(d, b), "");
+    b.setAttribute("aria-expanded", "false");
+    b.setAttribute("aria-controls", "dpanel");
+    b.title = d.summary;
+    bar.append(b);
+    if (location.hash === `#domain=${d.key}`) showDomain(d, b);  // a link can open a tag
+  });
+}).catch(() => { $("domains").hidden = true; });
 
 renderExamples();
 </script>
