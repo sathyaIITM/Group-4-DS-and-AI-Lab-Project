@@ -7,7 +7,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-HISTORY_TURNS = 5  # turns kept per conversation (intent v8; three in v7)
+HISTORY_TURNS = 5  # default turns kept per conversation (configs/agent.yaml limits.history_turns)
 ANSWER_CHARS = 400  # each kept answer is cut to this length
 
 
@@ -61,11 +61,13 @@ class ConversationMemory:
         prior_sql: str | None = None,
         prior_result_ref: str | None = None,
         turn: dict[str, Any] | None = None,
+        keep: int = HISTORY_TURNS,
     ) -> None:
-        """Save the conversation context; `turn` is appended to the history (last five kept)."""
+        """Save the conversation context; `turn` is appended to the history (the last `keep`
+        turns are kept)."""
         history = self.get(conversation_id).get("history", []) if turn else None
         if turn is not None and history is not None:
-            history = [*history, turn][-HISTORY_TURNS:]
+            history = [*history, turn][-max(keep, 1) :]
         with self._connect() as db:
             db.execute(
                 """INSERT INTO memory

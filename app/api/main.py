@@ -14,6 +14,8 @@ Routes:
 - `POST /stream`: the same turn as server-sent events: one `stage` event per graph node, then
   `answer` (the reply) and `done`.
 - `GET /conversations/{conversation_id}`: the turn history kept for the conversation.
+- `GET /domains`: the data domains, with the indicators, units, periods and places of each.
+- `GET /metrics?hours=24`: operational metrics from the run log (outcomes, latency, model use).
 - `GET /status`: versions (app, git commit, agent, data), configured backends, uptime, and the
   question count against the daily cap.
 - `GET /healthz`: liveness, with the agent mode.
@@ -45,7 +47,9 @@ from sse_starlette.sse import EventSourceResponse
 
 from analyst import __version__
 from analyst.agents.tool_nodes import CLAIM_CHECK_VERSIONS, badge_inputs
+from analyst.monitoring import operational_metrics
 from analyst.tools.confidence import DISPLAY_LABELS, assign_badge
+from analyst.tools.domain_guide import domain_guide
 from app.api.limits import Limiter, client_address
 
 AGENT_LLM = os.environ.get("AGENT_LLM", "stub")  # "live" spends cloud credit
@@ -305,6 +309,24 @@ async def status() -> dict[str, Any]:
         "access_code_required": bool(limiter.access_code),
         "retrieval": RETRIEVAL["mode"],
     }
+
+
+@api.get("/domains")
+async def domains() -> dict[str, Any]:
+    """The data domains of the catalogue for the tags of the page: under each, its tables with
+    their indicators and units, attributes, periods covered and places (built by code from the
+    published tables; no model call, no rate limit)."""
+    return {"domains": await asyncio.to_thread(domain_guide)}
+
+
+@api.get("/metrics")
+async def metrics(hours: float = 24.0) -> dict[str, Any]:
+    """Operational metrics of the last `hours` hours from the run log: outcomes and failure
+    causes, latency, model calls, tokens and cost, routing backends, and which objective
+    thresholds the window breaks. Counts and timings only (no questions or answers)."""
+    hours = min(max(hours, 0.1), 24.0 * 31)
+    path = os.environ.get("RUN_LOG_DB", "outputs/runs/runs.sqlite")
+    return await asyncio.to_thread(operational_metrics, path, hours)
 
 
 @api.post("/ask", dependencies=[Depends(enforce_limits)])

@@ -1,0 +1,49 @@
+# Domain tags shown at the top of the web page (final review, 15 Dec 2026: "make the available
+# data domains visible"). Each tag groups catalogue tables by their `domain` in
+# data/processed/catalogue.json, or by dataset id where the catalogue domain is broader (the NCRB
+# tables are routed as `other`). The description shown under a tag is built by code from the
+# published catalogue and the observation tables (src/analyst/tools/domain_guide.py); only the
+# label, the one-line summary and the example questions are written here.
+groups:
+  - key: labour
+    label: Labour
+    summary: Unemployment and labour force participation from the Periodic Labour Force Survey.
+    catalogue_domains: [labour]
+    examples:
+      - Unemployment rate in Kerala in 2021-22
+      - Which States had the highest urban labour force participation in 2023-24?
+  - key: agriculture
+    label: Agriculture
+    summary: Crop area and production by district, and minimum support prices.
+    catalogue_domains: [agriculture]
+    examples:
+      - What was the total wheat production of Punjab's districts in 2014-15?
+      - Minimum support price of wheat in 2023-24
+  - key: rainfall
+    label: Rainfall
+    summary: IMD rainfall by meteorological sub-division since 1901, and district normals.
+    catalogue_domains: [rainfall]
+    examples:
+      - What was the average monthly rainfall in Kerala in 2017?
+      - Normal monsoon rainfall in Udupi district
+  - key: prices_economy
+    label: Prices and Economy
+    summary: Consumer price index, mandi commodity prices and per capita GSDP of States.
+    catalogue_domains: [prices_economy]
+    examples:
+      - What was India's consumer price index (general, combined) in April 2019?
+      - Which five States had the highest per capita GSDP in 2022-23?
+  - key: health
+    label: Health
+    summary: NFHS-5 State and district indicators and the SRS infant mortality rate.
+    catalogue_domains: [health]
+    examples:
+      - How does Kerala's infant mortality rate compare with Bihar's in 2019?
+      - What share of pregnant women in Belgaum district are anaemic?
+  - key: crime
+    label: Crime
+    summary: NCRB registered cases of crime, nationally and by State.
+    dataset_ids: [ncrb_annual_crime_statistics, ncrb_violent_crimes_state]
+    examples:
+      - Which State or UT recorded the most violent crimes in 2022?
+      - National crime rate in 2023

@@ -160,6 +160,9 @@ def select_chart(
         return spec("line", "trend over more than 2 periods")
     if periods > 2 and entities <= 5 and operation not in {"ranking", "comparison"}:
         return spec("line", "values over more than 2 periods")
+    if operation == "comparison" and periods > 2 and entities <= 1:
+        # One place over several periods is a series, even when the plan compares the periods.
+        return spec("line", "one place over more than 2 periods")
     if result.row_count > MAX_CATEGORIES:
         return spec("table_only", "more than 30 categories")
     if operation == "ranking" and result.row_count > 3:
@@ -191,7 +194,12 @@ def vega_lite_spec(
     split = _split_column(result, period, entity, prefer)
     if split is not None and labels:
         values = [{**v, split: labels.get(str(v.get(split)), v.get(split))} for v in values]
-    category = split or entity or period or next((n for n in names if n != measure), measure)
+    # A place column with one value (e.g. "India" in every row) cannot tell rows apart: the
+    # rows then differ by period, so the period is the category.
+    varying = next((c for c in (entity, period) if _distinct(result, c) > 1), None)
+    category = (
+        split or varying or entity or period or next((n for n in names if n != measure), measure)
+    )
     coloured = entity if entity is not None and _distinct(result, entity) > 1 else None
     position = {
         "line": (period, coloured),
@@ -222,8 +230,9 @@ def vega_lite_spec(
         }
         mark = {"type": "bar", "tooltip": True}
     else:
+        x_sort = "ascending" if category == period else None  # periods in time order
         encoding = {
-            "x": {"field": category, "type": "nominal", "sort": None, "title": None},
+            "x": {"field": category, "type": "nominal", "sort": x_sort, "title": None},
             "y": y,
         }
         mark = {"type": "bar", "tooltip": True}

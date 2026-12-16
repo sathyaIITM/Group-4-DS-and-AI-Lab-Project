@@ -58,6 +58,9 @@ services:
       RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:-10}
       DAILY_QUESTION_CAP: ${DAILY_QUESTION_CAP:-300}
       ACCESS_CODE: ${ACCESS_CODE:-}
+      # Rate-limit and daily-cap counters in SQLite on the outputs volume: shared by every API
+      # worker and kept across restarts ("memory" keeps them in one process).
+      LIMITS_STORE: ${LIMITS_STORE:-/srv/outputs/runs/limits.sqlite}
       # Decision-model and hosted-LLM backends. Values come from .env; never commit them.
       KEV_BASE_URL: ${KEV_BASE_URL:-}
       KEV_API_KEY: ${KEV_API_KEY:-}
@@ -67,6 +70,14 @@ services:
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
       LANGFUSE_HOST: ${LANGFUSE_HOST:-https://cloud.langfuse.com}
+    # Liveness for `docker compose ps` and deploy checks; the start period covers the warm-up of
+    # about 50 s (retrieval model and index). Monitoring: /api/metrics and deployment/check_health.sh.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
     volumes:
       # Versioned Parquet, mounted read-only: all SQL execution is read-only.
       - ./data/processed:/srv/data/processed:ro

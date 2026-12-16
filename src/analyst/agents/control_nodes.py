@@ -61,7 +61,7 @@ def receive_request(state: AnalystState) -> dict[str, Any]:
         if getattr(state, key) is None and saved.get(key) is not None:
             updates[key] = saved[key]
     if not state.history and saved.get("history"):
-        updates["history"] = saved["history"]
+        updates["history"] = saved["history"][-state.config.limits.history_turns :]
     pending = state.pending_clarification
     if pending is None and saved.get("pending_clarification"):
         pending = Clarification.model_validate(saved["pending_clarification"])
@@ -424,6 +424,7 @@ def finalize_response(state: AnalystState) -> dict[str, Any]:
         prior_sql=latest.sql if latest else None,
         prior_result_ref=state.prior_result_ref,
         turn=history_turn(state),
+        keep=state.config.limits.history_turns,
     )
     done = stage_event(state, "finalize_response", "done")
     if not state.finalized:
