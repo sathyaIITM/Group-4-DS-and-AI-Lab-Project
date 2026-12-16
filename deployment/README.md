@@ -6,7 +6,7 @@ hosted model), the one-time cloud set-up, the CI/CD pipeline, and day-to-day ope
 
 | Item | Value |
 | --- | --- |
-| Live URL | https://35.200.220.121.sslip.io |
+| Live URL | https://35.200.220.121.sslip.io (the VM runs for reviews and may be stopped at other times) |
 | API base | `https://35.200.220.121.sslip.io/api` (reference: [`docs/api_doc.md`](../docs/api_doc.md)) |
 | Deployed version | `AGENT_VERSION=v5`, Jev on the routing decisions; commit shown at `/api/status` |
 | Platform | Compute Engine `e2-medium` (2 vCPU, 4 GB), `asia-south1` (Mumbai), Debian 12, 30 GB disk |
@@ -78,6 +78,8 @@ Set in `.env` (never committed; `.env.example` lists every variable).
 | `RATE_LIMIT_PER_MIN` | `10` | Questions per client address per minute (0 = off) |
 | `DAILY_QUESTION_CAP` | `300` | Questions per day for the whole service, reset at midnight IST (0 = off) |
 | `ACCESS_CODE` | empty | When set, each question needs the header `X-Access-Code`; the page asks for it |
+| `LIMITS_STORE` | `outputs/runs/limits.sqlite` (`/srv/outputs/runs/limits.sqlite` in Compose) | SQLite file for the rate-limit and daily-cap counters (shared by API workers, kept across restarts); `memory` keeps them in the process |
+| `RUN_LOG_DB` | `outputs/runs/runs.sqlite` | Run log read by `/api/metrics` |
 | `GIT_COMMIT` | set by `deploy.sh` | Commit shown at `/api/status` |
 | `IMAGE_REGISTRY` | empty | On the VM: Artifact Registry path; `deploy.sh` pulls the images CI pushed instead of building |
 | `WARM_UP` | `1` | `0` skips loading the retrieval model at start-up (faster local starts; the first question then takes about 50 s) |
@@ -281,6 +283,9 @@ required reviewers to the `production` environment so that each deployment needs
 | Task | Command (on the VM, in `~/analyst`) |
 | --- | --- |
 | Status | `curl -s https://<IP>.sslip.io/api/status` |
+| Metrics (last N hours) | `curl -s "https://<IP>.sslip.io/api/metrics?hours=24"`: outcomes and failure causes, latency p50/p95, model calls, tokens and cost, routing backends, and `attention` (objective thresholds broken) |
+| Health and threshold check | `deployment/check_health.sh` (OK or ALERT line; exit 1 on ALERT). From cron: `*/5 * * * * cd ~/analyst && deployment/check_health.sh 2>&1 \| logger -t analyst-health`, then `journalctl -t analyst-health` |
+| Container health | `docker compose ps` (the API reports `healthy` after its warm-up) |
 | Logs | `docker compose logs -f api` (Caddy: `docker compose logs caddy`) |
 | Run log | `docker compose exec api python -c "import sqlite3; print(sqlite3.connect('outputs/runs/runs.sqlite').execute('select count(*) from runs').fetchone())"` |
 | Restart | `docker compose restart api` |
@@ -329,11 +334,11 @@ demonstration video linked from the root `README.md`.
 
 | Limitation | Effect | How it is handled |
 | --- | --- | --- |
-| One VM, no redundancy | A VM or zone outage takes the site down | Fallback: the local Docker Compose stack (Section 8); deployments are reproducible from a commit (Section 5) |
+| One VM, no redundancy | A VM or zone outage takes the site down | Containers restart on failure (`restart: unless-stopped`) and the API has a health check; `check_health.sh` reports an outage; recovery is `docker compose up -d`, a VM restart, or a redeployment of a commit (Section 5); fallback: the local Docker Compose stack (Section 8). Redundancy (a second VM or a managed instance group behind a load balancer) is future work |
 | Start-up warm-up of about 50 s | After a restart or deployment the site answers 502 until the retrieval model and index are loaded | Intentional: no question meets the cold start (before 9 December the first question after a restart ran past the 45 s deadline and abstained) |
-| Kev (the fine-tuned decision model) needs a GPU or an Apple-silicon Mac; the trial account has no GPU quota | The VM runs v5 with the variant `jev_routing` (tool and domain decisions on Jev, the hosted LLM as fallback); the evaluated v5 decides the domain with Kev, escalating to Jev inside the calibrated band | `/api/status` shows the variant; the evaluation reports both. Hosting Kev needs GPU quota; on a CPU a decision takes several seconds, too slow for the latency targets (technical documentation, Section 11) |
-| Limits are counted in memory | A restart resets the per-minute counts and the daily count; clients behind one address share the per-minute limit | The daily cap is a cost guard, not an accounting record; the project's budget alerts remain the hard guard |
+| Kev (the fine-tuned decision model) needs a GPU or an Apple-silicon Mac; the trial account has no GPU quota | The VM runs v5 with the variant `jev_routing` (tool and domain decisions on Jev, the hosted LLM as fallback); the evaluated v5 decides the domain with Kev, escalating to Jev inside the calibrated band | `/api/status` shows the variant. The end-to-end results are of the evaluated configuration (Kev on a Mac); for the deployed configuration only component results exist (domain decision: Kev 0.975 and Jev 0.970 on human labels; inside the agent Jev 0.907 and Kev 0.879), and its end-to-end accuracy is not measured (final report, Section 8.1). Hosting Kev needs GPU quota; on a CPU a decision takes several seconds, too slow for the latency targets (technical documentation, Section 11) |
+| State is kept in SQLite files on the VM | Conversation memory, the run log and (since the final review) the limit counters survive restarts and are shared by API workers on the VM, but not across machines; clients behind one address share the per-minute limit | `LIMITS_STORE` (default `/srv/outputs/runs/limits.sqlite`); a shared database is needed only with more than one machine. The daily cap is a cost guard; the project's budget alerts remain the hard guard |
 | Public by default | Anyone with the link can ask questions, within the limits | `ACCESS_CODE` in `.env` restricts the site to people who have the code |
 | Hosted-model variability | The narration's wording can differ between calls at temperature 0; Vertex AI's shared quota can answer 429 under load | Figures and claims are checked by code before release; 429 is retried with a longer pause (`configs/model.yaml`) |
 | First streamed event | p95 0.97 s on 20 development questions, one at 1.64 s (target 1.5 s) | Reported as measured (`outputs/reports/m6_latency/`) |
-| Confidence badge | The badge's probability is not calibrated on held-out runs (objective O3) | The page shows the label and its reasons only, never a probability |
+| Confidence badge | The top level is over-confident on the test runs ("Checks passed" right 0.78 of the time against 0.98; final report, Section 7.6) | The page shows the label and its reasons only, never a probability |

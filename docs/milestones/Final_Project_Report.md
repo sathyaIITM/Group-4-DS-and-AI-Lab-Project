@@ -11,7 +11,9 @@ DS & AI Lab, Generative AI track. Group 4.
 | Sathya Prakash | 21f1006001 | T3 Model and Evaluation |
 | Ashmit Ghose | 24f1001827 | T4 Operations and Deployment |
 
-Repository: https://github.com/sathyaIITM/Group-4-DS-and-AI-Lab-Project. Date: 10 December 2026.
+Repository: https://github.com/sathyaIITM/Group-4-DS-and-AI-Lab-Project. Date: 10 December 2026; revised 15 December 2026 (Sections 2, 3.2, 3.3, 6.5, 7.5, 7.10, 8.3, 8.4 and 9: corrections, and
+measurements in the form of the Milestone 1 plan from the committed runs; the evaluated results are
+unchanged).
 
 ---
 
@@ -32,11 +34,12 @@ calibration error of 0.024. Each answer carries an Evidence and Data Provenance 
 the execution record: source and version, indicator, place and period, filters and calculations,
 the query and its result, the comparison set for rankings, quality flags and missing data, and
 the trace of every number. On a frozen test set of 140 questions, end-to-end success rose from
-0.650 (Milestone 4 design with Milestone 5 fixes) to 0.700 (prompt-optimised version) and
+0.650 (Milestone 4 design with Milestone 5 fixes) to 0.690 (prompt-optimised version) and
 0.814 for the final version (mean of three runs; 0.829 on 39 held-out items), significantly above
 both earlier versions, with incorrect answers, unnecessary declines and unnecessary clarifications
 reported separately (11.3, 2.7 and 4.0 a run). The system is
-deployed as a web application and a REST API at https://35.200.220.121.sslip.io.
+deployed as a web application and a REST API at https://35.200.220.121.sslip.io (running for
+reviews; the virtual machine may be stopped at other times).
 
 ---
 
@@ -62,13 +65,13 @@ were set in Milestone 1:
 
 | Objective | Target |
 | --- | --- |
-| O1 Execution accuracy | Measured against the gold query of each test question |
+| O1 Execution accuracy | Above v0 (provisional: at least 10 points), measured against the gold query of each test question |
 | O2 Claim support | At least 0.95 of the claims in released answers supported by the result |
-| O3 Calibration | Expected calibration error at most 0.10 |
+| O3 Calibration | Expected calibration error of the confidence badge at most 0.10, with a bootstrap interval |
 | O4 Abstention precision | At least 0.85 of the declines, clarifications and abstentions justified |
 | O5 Latency | First event within 1.5 s; 95th-percentile total within 20 s |
-| O6 Cost | Reported per answer |
-| O7 Measured improvement | Significant gains across versions on a frozen test set |
+| O6 Cost | Cost per answered question and model calls per answer lower than v0 |
+| O7 Measured improvement | Every version and mechanism reported (change in accuracy, calibration, calls and cost); significant gains on a frozen test set |
 | O8 Chart appropriateness | At least 0.90 of charts appropriate |
 
 ### 3.3 Approach
@@ -81,7 +84,8 @@ values, and checks every number and claim in the narration against the result. R
 (which step comes next, which topic a message belongs to) are taken by small decision models whose
 confidence is calibrated, so that an uncertain decision can be passed to a stronger model. The
 agent improves through measured versions (v0 to v5) on a frozen test set, each adding one
-component, and through offline, human-approved retraining and recalibration.
+component. Offline, human-approved retraining and recalibration after drift (v6) was planned and
+not carried out (Section 9.3).
 
 ### 3.4 Contributions
 
@@ -408,16 +412,18 @@ and calibrated on development items only:
   units (bales of 170 and 180 kg, quintals, tonnes), and recomputes changes and shares from the
   result;
 - a claim and intent check of superlatives, directions, comparisons, places and periods;
-- a confidence badge whose levels are set by rules. Its probabilities, fitted on development runs,
-  were not calibrated on held-out runs (ECE 0.13-0.14), so the interface shows the badge as a
-  label with its reasons and no probability (Section 7).
+- a confidence badge whose levels are set by rules. Its probabilities are fitted on development
+  runs and evaluated on the test and held-out runs (ECE 0.067 and 0.033; the Milestone 5 badge had
+  0.13-0.14). The top level is over-confident on the test set, so the interface shows the badge as
+  a label with its reasons and no probability (Section 7.6).
 
 
 ## 7. Evaluation and Analysis
 
 This section reports the final evaluation of the agent (Milestone 5 method, extended in Milestone 6)
 and the objectives O1 to O8 set in Milestone 1. Every figure comes from a committed file under
-`outputs/`, produced by the command named with it; the runs are listed in Appendix A.
+`outputs/`, produced by the command named with it; the runs and commands are listed in the README,
+section "Reproducing the results", and `python scripts/reproduce.py` re-scores them.
 
 ### 7.1 Evaluation design
 
@@ -510,14 +516,14 @@ mean falls short by 0.003; on the held-out set it is 0.884 (runs 0.909, 0.909, 0
 
 | Objective | Target | Final measurement | Result |
 | --- | --- | --- | --- |
-| O1 Execution accuracy | Set after v0; report | End-to-end success 0.814 on 140 test items (M5 best 0.700); 0.829 on the 39 held-out items; precision of released answers 0.852-0.884 | Reported |
-| O2 Claim support | At least 0.95 | Deterministic check: 1.000 of released answers in each run (intent aligned 0.988-0.989); human rating 0.95 on 30 answered rows, two raters (Section 7.8) | Met (human rating at the threshold) |
-| O3 Calibration | ECE at most 0.10 | Kev domain decision 0.024 (human labels); confidence badge 0.067 on the test runs and 0.033 on the held-out set (levels out of order, Section 7.6) | Met |
+| O1 Execution accuracy | Execution accuracy (EX) above v0; provisional target at least 10 points over v0 (Milestone 1) | EX on the 60 items every version ran: v0 0.417, v5 0.625, +0.208 (95% interval +0.025 to +0.383; Section 7.10). Primary measure since Milestone 3: end-to-end success 0.814 on 140 test items (v3 0.690); 0.829 on the 39 held-out items; precision of released answers 0.852-0.884 | Met (EX +21 points over v0; the lower end of the interval is below 10 points) |
+| O2 Claim support | At least 0.95 | Human rating 0.95 on 30 answered rows, two raters, no adjudicator (Section 7.8; Milestone 1 planned 100 answers and a third rater); deterministic check 1.000 of released answers in each run (intent aligned 0.988-0.989), which is not independent evidence: the same check gates release in v5 | Met at the threshold (human rating) |
+| O3 Calibration | ECE of the confidence badge at most 0.10, with a bootstrap interval | Confidence badge 0.067 on the test runs (95% interval 0.027-0.135) and 0.033 on the held-out set (0.008-0.127); levels out of order (Section 7.6). Kev domain decision 0.024 on human labels (0.023 before temperature scaling) and 0.080 inside the agent (Milestone 5, 140 test questions) | Met for the point estimates; the intervals reach above 0.10 |
 | O4 Abstention precision | At least 0.85 | 0.847 on the test set (runs 0.829, 0.854, 0.857; `m6-freeze-3`: 0.764); 0.884 on the held-out set | Partly met: two of three test runs and the held-out mean |
 | O5 Latency | First event at most 1.5 s; p95 at most 20 s | Deployed: first event p95 0.97 s (one of 20 at 1.64 s); turn p95 10.7 s | Met (first event at the 95th percentile) |
-| O6 Cost per answer | Report | Deployed: USD 0.0119 per question (58 live questions); final evaluation runs USD 0.025-0.026 per answered question (M5: 0.024-0.027) | Reported |
-| O7 Measured improvement | Significant gain on a frozen test set | v5 against v4: +0.132, p = 0.016; against v3: +0.124, p = 0.0009 (McNemar, 140 items) | Met |
-| O8 Chart appropriateness | At least 0.90 | Independent rubric: 1.000 (260 of 260 released answers); human rating 0.98 on 30 rows, two raters (Section 7.8) | Met |
+| O6 Cost per answer | Cost per answered question and model calls per answer lower than v0 | On the 60 items every version ran: model calls per answered question 8.75 (v0) to 5.13 (v5); cost per answered question USD 0.0269 to 0.0250 (Section 7.10). Deployed: USD 0.0119 per question (58 live questions); final evaluation runs USD 0.025-0.026 per answered question (M5: 0.024-0.027) | Met for calls (41 per cent fewer); cost 7 per cent lower, within the range of runs |
+| O7 Measured improvement | Every version and mechanism reported: change in EX, ECE, calls and cost (Milestone 1); a significant gain on a frozen test set | Every version v0 to v5 on one common item set (Section 7.10); v5 against v4: +0.132, p = 0.016; against v3: +0.124, p = 0.0009 (McNemar, 140 items). Mechanisms were added cumulatively; no one-at-a-time ablation was run | Met for versions; not met for mechanisms |
+| O8 Chart appropriateness | At least 0.90, two raters on 100 answers with a third to adjudicate (Milestone 1) | Human rating 0.98 on 30 rows, two raters, no adjudicator (Section 7.8); independent rubric 1.000 (260 of 260 released answers) | Met, on a smaller sample than planned |
 
 ### 7.6 Calibration of the confidence badge (O3)
 
@@ -614,12 +620,106 @@ way the checks cannot see, and questions now asked about or answered where a dec
 these set the direction of the future work (Section 9). Abstention precision reaches the target in
 two of three test runs and on the held-out set, but its test mean (0.847) is 0.003 short of it.
 
+### 7.10 Measured against the Milestone 1 plan
+
+Some objectives above were reported in a different form from the one the Milestone 1 plan set
+(`docs/milestones/Milestone1_Report.md`, Section 9). This section measures them in the planned
+form from the committed runs, with no new model call
+(`python scripts/m6fb_objectives_vs_m1.py`, output
+`outputs/reports/m6_feedback/objectives_vs_m1.{json,md}`), and states where the work departed from
+the plan.
+
+**One ladder for every version.** Versions v0 to v2 were run only on the 60 continuity items in
+Milestone 4, so the ladder is measured on those 60 items for every version, with scorer v2: the
+records of v0 to v2 hold no plan or evidence fields, which scorer v3 needs. All runs are scored
+against the gold as validated in Milestone 5, so the v0 to v2 values differ by up to 0.025 from the
+Milestone 4 report. Mean over runs (range):
+
+| Measure (60 items, scorer v2) | v0 | v1 | v2 | v3 | v4 | v5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Success | 0.683 | 0.689 | 0.694 | 0.767 | 0.758 | 0.811 (0.767-0.850) |
+| Execution accuracy (EX) | 0.417 | 0.500 | 0.608 | 0.633 | 0.675 | 0.625 (0.600-0.650) |
+| Abstention precision | 0.610 | 0.544 | 0.568 | 0.725 | 0.757 | 0.810 |
+| Model calls per answered question | 8.75 | 8.56 | 6.05 | 5.44 | 5.39 | 5.13 |
+| Cost per answered question (USD, est.) | 0.0269 | 0.0296 | 0.0190 | 0.0246 | 0.0238 | 0.0250 |
+| Latency p95 (s) | 13.0 | 11.9 | 10.0 | 17.7 | 17.3 | 15.4 |
+| Runs | 3 | 3 | 3 | 3 | 2 | 3 |
+
+- **O1 (EX over v0).** On the 40 answer items, v5 against v0: +0.208 (bootstrap 95% interval
+  +0.025 to +0.383); v2 against v0 +0.192 (+0.058 to +0.333); v5 against v2 +0.017 (-0.100 to
+  +0.133). The provisional target of 10 points is met by the point estimate from v2 on. Execution
+  accuracy stopped rising after v2: the later versions gained mainly by choosing the right action
+  (answer, clarify, decline), which EX does not measure; end-to-end success, the primary measure
+  since Milestone 3, captures both.
+- **O3 (bootstrap interval).** The badge ECE with an item-level bootstrap (2,000 resamples, all runs
+  of an item together) is 0.067 (0.027 to 0.135) on the test runs and 0.033 (0.008 to 0.127) on the
+  held-out runs. Both point estimates meet the target; neither interval excludes values above 0.10,
+  because only 90 and 24 items produced answers. Inside the agent Kev's domain ECE was 0.080
+  (Milestone 5, 140 test questions, `outputs/reports/m5_agent_analyses.json`), against 0.024 on the
+  human-labelled messages; temperature scaling improved the log loss (0.0805 to 0.0801) but not the
+  ECE (0.023 before, 0.024 after).
+- **O6 (against v0).** Model calls per answered question fell by 41 per cent (8.75 to 5.13); the
+  estimated cost per answered question fell by 7 per cent (0.0269 to 0.0250), within the range of
+  runs, because the v5 calls are longer (retrieved context, a recheck of declines).
+- **O7 (every version and mechanism).** The table above reports every version; the mechanisms were
+  added cumulatively and no one-at-a-time ablation (experiment E5) was run, so the effect of each
+  mechanism inside a version is not separated.
+
+**Departures from the plan.**
+
+| Planned in Milestone 1 | Done | Reason or consequence |
+| --- | --- | --- |
+| Frozen test set of 200 questions, at least 20 unanswerable | 140 test items (16 expected declines, 20 expected clarifications) and 39 held-out items | Fewer items than planned, each validated against the written rules; the 95% interval of one run is about 0.72 to 0.86 (Section 7.2) |
+| v4: Kev replaces the LLM for tool selection and domain | Kev takes the domain decision only; tool selection stays on Jev | The joint model gained on tool selection offline but not inside the agent (Section 6.3) |
+| v5: calibrated verification by Jev (E4: 150-200 human-labelled instances, against execution-agreement voting and an LLM judge) | Deterministic number, claim and intent checks; no LLM judge in the evaluated system (one was built after the submission and not adopted, below) | A zero-shot Jev verifier separated correct from wrong answers only weakly (below) |
+| v6: retraining and recalibration after drift (E6) | Not done; `configs/inference.yaml` keeps a `v6` entry equal to v5 | Section 9.3, item 5 |
+| E5: one-at-a-time ablations | Not run | O7 is met for versions, not mechanisms |
+| O2 and O8: two raters on 100 answers, a third to adjudicate | Two raters on 50 answers (30 answered rows for claims and charts), no adjudicator | Kappa is 0.00 on both binary scales because rater A marked every row 1 (Section 7.8) |
+
+**The zero-shot Jev verifier (why v5 verifies with rules).** In Milestone 5 a Jev verifier was
+tried as a component (`python scripts/v5_verifier_check.py`; per-answer scores
+`outputs/predictions/v5_verifier_v4_r1.jsonl`; summary
+`outputs/reports/v5_verifier_component.json`; Milestone 5 report, Appendix I.4). The evaluation set
+was the 75 answers that v4 released in its first test runs (55 of the 100 items of
+`m5_test_v4_r1` and 20 of the 40 items of `m5_test_t1_v4_r1`; declines, clarifications and other
+non-answers were dropped, which is why the item ids are not consecutive). An answer was labelled
+correct when it passed every scorer v3 check: 60 correct, 15 wrong. The verifier's AUROC was 0.547;
+at a cut-off of 0.5 it flagged 6 of the 15 wrong answers and 19 of the 60 correct ones, raising the
+precision of released answers only from 0.80 to 0.82 while withholding a third of them. The test
+items had been seen before the check was written and only 15 answers were wrong, so 0.547 is an
+indicative, not a held-out, figure. The verifier was therefore not adopted, and v5 and v6 verify
+with rules (`configs/inference.yaml`).
+
+**An LLM judge against the human raters (after submission).** Experiment E4 planned an LLM judge,
+scored against human labels. It was built after the submission and run once on the 50 answers the
+two raters scored, with the same written scales and the same view of each answer (no gold), on a
+larger model than the one that wrote the answers (`gemini-3.8-flash`; prompt `judge.v1`;
+`python scripts/m6fb_llm_judge.py run`, then `score`; USD 0.06; output
+`outputs/reports/m6_feedback/llm_judge.{json,md}`, ratings
+`outputs/predictions/llm_judge_rating_m6.jsonl`). The adoption rule, fixed before the run, was
+agreement with each rater at least as high as the raters' agreement with each other.
+
+| Scale | Judge and rater A (exact, kappa) | Judge and rater B | Rater A and rater B |
+| --- | --- | --- | --- |
+| Accuracy (0-2), 50 rows | 0.74, 0.34 | 0.74, 0.38 | 0.78, 0.45 |
+| Claims supported (0-1), 30 rows | 1.00, undefined | 0.90, 0.00 | 0.90, 0.00 |
+| Chart appropriate (0-1), 30 rows | 0.96, 0.00 | 0.92, -0.04 | 0.97, 0.00 |
+| Usefulness (0-2), 45 rows | 0.71, 0.35 | 0.64, 0.37 | 0.69, 0.34 |
+
+The judge meets the rule on no scale and is not adopted as a scorer: on accuracy it agrees with
+each rater less than the raters agree with each other, and on usefulness its exact agreement with
+rater B is lower. It is also stricter than both raters on the shorter half of the responses (mean
+accuracy 1.28 against 1.44 and 1.52); 15 of those 25 responses are clarifications or declines. The two binary
+scales cannot separate the judge from the raters, for the same reason as in Section 7.8 (almost
+every row is rated 1).
+
 
 ## 8. Deployment and Documentation
 
 ### 8.1 What is deployed and where
 
-The agent is deployed at **https://35.200.220.121.sslip.io** from the final code-freeze tag
+The agent is deployed (the virtual machine runs for reviews and may be stopped at other times) at
+**https://35.200.220.121.sslip.io** from the final code-freeze tag
 `m6-freeze-4` (commit `188f864`), agent version v5, in live mode, with the routing variant
 `jev_routing`: the VM has no GPU, so Kev, which takes the domain decision in the evaluated
 configuration, is not hosted and Jev takes both routing decisions (Section 8.4). `GET /api/status`
@@ -639,9 +739,20 @@ demonstration can be traced to the submitted code.
 | Kev `ep3_s2` | Local Apple-silicon Mac | Domain decision in the evaluation runs; not on the VM (no GPU) |
 
 The VM is a Compute Engine `e2-medium` (2 vCPU, 4 GB) in `asia-south1` (Mumbai) with a 30 GB
-disk, at about USD 1 a day. On the VM the domain decision falls back from Kev to Jev, as the
-inference configuration's decision chain provides (`configs/inference.yaml`, v5:
-`[kev, jev, llm]`); the evaluation results report Kev inside the agent from the runs on the Mac.
+disk, at about USD 1 a day. The variant `jev_routing` sets both routing decisions on Jev, with the
+hosted model as fallback; the evaluated v5 (`configs/inference.yaml`, `[kev, jev, llm]`) decides
+the domain with Kev and escalates to Jev inside the calibrated band.
+
+**Evaluated and deployed configurations differ.** Every end-to-end result of Section 7 comes from
+runs on a Mac that served Kev; the deployed application routes with Jev. What is known about the
+difference is component-level: on the 198 human-labelled messages Kev and Jev take the domain
+decision equally well (0.975 and 0.970, Section 6.3); inside the agent, on the 140 test questions of
+Milestone 5, Jev's domain decision was slightly more accurate and better calibrated (0.907, ECE
+0.062, measured in v2) than Kev's (0.879, ECE 0.080, in v4), and on hard messages Jev is clearly
+better (0.925 against 0.838). Jev adds no local compute and was measured in the deployed latency
+(Section 8.3). The end-to-end success of the deployed configuration (v5 with `jev_routing`) on the
+test set has not been measured, so the reported 0.814 is a result of the evaluated configuration,
+not a measured result of the public site.
 
 **Build and release.** A continuous-integration workflow (`.github/workflows/ci.yml`) lints the
 package with the pinned `ruff` version and runs the test suite in stub mode (no model call) on every
@@ -667,7 +778,9 @@ validation) handle it.
 
 The public URL adds a per-address limit (10 questions a minute), a daily cap for the service
 (300 questions), a request-size limit (2,000 characters) and an optional access code
-(`app/api/limits.py`). The cap bounds the hosted-model cost of the public site at about USD 7 a
+(`app/api/limits.py`). Since the final review the counters are kept in a SQLite file on the API's
+volume, shared by every API worker and kept across restarts (until then they lived in the memory
+of one process). The cap bounds the hosted-model cost of the public site at about USD 7 a
 day. Command: `python scripts/m6_guardrails.py`.
 
 ### 8.3 Latency
@@ -697,8 +810,8 @@ every run. O5 is therefore met by the deployed application under normal provider
 met when the provider is slow; the cause is the number of sequential hosted-model calls per
 answered turn (about five), which asynchronous execution does not shorten because each call
 depends on the previous one. The measures taken are a per-call timeout of 20 s
-(`configs/model.yaml`), a call budget of eight, a stop when the same SQL error repeats, a 45 s run
-deadline that ends a turn with an abstention, streaming of every stage, and asynchronous model
+(`configs/model.yaml`), a call budget of eight, a stop when the same SQL error repeats, a 75 s run
+deadline (45 s until `m6-freeze-4`, Section 7.4) that ends a turn with an abstention, streaming of every stage, and asynchronous model
 calls so that the server handles concurrent users without blocking.
 
 ### 8.4 Resource constraints and how they were managed
@@ -706,7 +819,7 @@ calls so that the server handles concurrent users without blocking.
 | Constraint | Management |
 | --- | --- |
 | No GPU on the VM or locally | Kev was fine-tuned on free Colab and Kaggle T4 GPUs; it is served on an Apple-silicon Mac for the evaluation runs; the deployed agent uses Jev for the decisions. Kev on a CPU was measured and rejected: one domain decision took p50 3.4 s and p95 4.0 s with 2 threads (5.4 s and 5.5 s with 4 threads) on an Apple M5 CPU, against 0.8 s and 1.2 s on its GPU, with identical labels on 63 development states; on a cloud vCPU this suggests 7-15 s a decision, a turn p95 of about 18-26 s against the 20 s target, and about 3 GB of memory that the 4 GB VM cannot spare (`scripts/m6_kev_cpu_latency.py`, `outputs/reports/m6_kev_cpu/`) |
-| USD 300 cloud credit for the whole project | Cost guards in code (call budget, output-token caps per purpose, thinking levels per purpose), estimates before each paid run, a daily cap on the public site; spend recorded per run (about USD 0.02 per answered question) |
+| USD 300 cloud credit for the whole project | Cost guards in code (call budget, output-token caps per purpose, thinking levels per purpose), estimates before each paid run, a daily cap on the public site; spend recorded per run (USD 0.025-0.026 per answered question in the final evaluation runs) |
 | Vertex AI shared quota and variable latency | Single-worker evaluation runs, retries with back-off on transient errors, a run deadline that ends a turn with an abstention instead of hanging |
 | Frozen code for the final measurements | Code freeze tags `m6-freeze` (7d48bad), `m6-freeze-2` (cc2133c: asynchronous model calls, behaviour checked by a stub comparison of 172 final states and a live development run), `m6-freeze-3` (307dd81: off-topic reply text; retrieval model in the image) and `m6-freeze-4` (188f864: abstention-precision fixes, Section 7.4), on which the final runs were made |
 
@@ -750,7 +863,7 @@ against the result. Every answer carries an Evidence and Data Provenance Report 
 execution record, without any text written by a model.
 
 Measured on the same 140 frozen test items, end-to-end success rose from 0.650 (Milestone 5 fixes)
-to 0.700 (optimised intent prompt) and to 0.814 for the final version, with the gain
+to 0.690 (optimised intent prompt) and to 0.814 for the final version, with the gain
 over the Kev-routed version significant (McNemar p = 0.016). The last round of work, made
 after the first final runs and diagnosed on development items only, addressed the one objective
 then clearly missed, abstention precision: from 0.764 to 0.847 on the test set (two of three
@@ -777,8 +890,15 @@ separately and paired comparisons on frozen items.
   checks when the resulting query is valid; these are the main remaining incorrect answers.
 - **Held-out evidence.** The held-out set was written after the fixes by the integration track; a
   set written fully blind to the agent is future work.
-- **Deployment.** One VM, no redundancy; Kev is not hosted (no GPU quota on the trial account), so
-  the deployment routes with Jev; limits are counted in memory (`deployment/README.md`, Section 10).
+- **Deployment.** One VM, no redundancy (containers restart on failure and the API has a health
+  check, but a VM or zone outage takes the site down); Kev is not hosted (no GPU quota on the
+  trial account), so the deployment routes with Jev and its end-to-end accuracy is not measured
+  (Section 8.1); conversation memory, the run log and the limit counters are SQLite files on the
+  VM, so they survive restarts and are shared by API workers on the VM, but not across machines
+  (`deployment/README.md`, Section 10).
+- **Unfamiliar data and questions.** The agent covers 14 curated tables. A wrong indicator, place
+  or period chosen by the model gives a wrong answer even when the SQL is valid, and robustness has
+  been measured only on items written by the team (the held-out set) and not on refreshed tables.
 - **Language.** English questions with Indian place names and some Hinglish; Hindi and code-mixed
   questions were not evaluated systematically.
 
@@ -786,16 +906,79 @@ separately and paired comparisons on frozen items.
 
 1. **Plan verification.** Compare the resolved plan with the question before execution (a second
    reading by a small model, or rules for period and place words), the main source of remaining
-   errors and of the badge's over-confidence.
-2. **Hosting Kev and extending it to the tool decision.** A GPU endpoint (one T4, or Cloud Run with
+   errors and of the badge's over-confidence. A Jev verifier for these plan errors would keep the
+   rule checks first, be calibrated on 150-200 hand-labelled answers fitted on development
+   answers only, and be adopted only if it raises the precision of released answers on a held-out
+   set with at least 40 wrong answers (the zero-shot attempt, Section 7.10, had 15). The procedure
+   and a labelling sheet of 200 development answers are prepared
+   (`scripts/m6fb_jev_verifier.py`, `data/labels/verifier_m6fb/`).
+2. **An LLM judge that meets the adoption rule.** Experiment E4 planned an LLM judge. One was built
+   after the submission and run once on the 50 rated answers (Section 7.10); it agreed with each
+   rater less than the raters agree with each other and was not adopted, so wording, interpretation
+   and usefulness are judged only by the two raters. A revised judge, tuned on development answers
+   only and adopted under the same rule, would allow larger rated samples (O2 and O8 were rated on
+   30 rows, not the planned 100).
+3. **Ablations.** One-at-a-time removal of the v5 checks, reference data and abstention fixes
+   (experiment E5), to separate the effect of each mechanism (O7).
+4. **Hosting Kev and extending it to the tool decision.** A GPU endpoint (one T4, or Cloud Run with
    a GPU scaling to zero) would let the deployment run the evaluated configuration; the joint
    tool-and-domain checkpoint reached 0.960 on the domain decision and is the starting point.
-3. **Calibration on a refreshed split.** Refit the decision models' temperatures and the badge on a
+5. **Calibration on a refreshed split.** Refit the decision models' temperatures and the badge on a
    calibration split with code-mixed questions and follow-ups (the planned v6 procedure).
-4. **More tables and fresher data.** The configuration-driven pipeline adds a table through a
+6. **More tables and fresher data.** The configuration-driven pipeline adds a table through a
    source configuration and a data contract; the catalogue, cards and evaluation items follow.
-5. **Operations.** A shared store for limits and conversation memory, more API workers behind the
-   same proxy, and tracing of production turns for drift (the run log already records every node).
+7. **Operations.** For more than one machine: conversation memory, run log and limit counters in a
+   shared database (Postgres is already in the stack) instead of SQLite files, and two VMs or a
+   managed instance group behind a load balancer; alerts from `GET /api/metrics` sent to a
+   notification channel instead of the system log; tracing of production turns for drift.
+8. **Unfamiliar questions and refreshed data.** A test set written fully blind to the agent, by
+   people outside the team, and a re-run of the evaluation after the tables are refreshed from
+   data.gov.in, to measure robustness beyond the curated catalogue.
+
+### 9.4 Changes after submission
+
+Three faults found after the code freeze were fixed on the branch `feature/m6-feedback-backlog`;
+they are not part of the evaluated system, whose results all come from `m6-freeze-4`
+(`CHANGELOG.md`, "Unreleased"). A comparison of one place over several years drew no chart (the
+single-valued place column was taken as the category); it is now drawn by period, which changes 7
+of 605 recorded chart decisions, all from a table to a bar the chart rubric accepts
+(`scripts/m6fb_chart_rule_impact.py`). On follow-up turns the routing models were shown no
+earlier request or tool; the context is now filled in the format of Kev's training data. A request
+for a measure the catalogue does not hold, where a close but different measure is held (an
+employment rate against the unemployment rate), was declined without an offer; the decline now
+says the measures differ and offers the held table, which a "yes" selects.
+
+One live run of v5 with these changes (and the five-turn window of Section 9.5) was compared with the
+three frozen runs (`python scripts/m6fb_regression.py`, output
+`outputs/reports/m6_feedback/regression.md`; USD 2.71). It stays inside their range: success 0.800
+on the 140 test items (frozen runs 0.793-0.829) and 0.795 on the 39 held-out items (0.795-0.846);
+abstention precision 0.854 and 0.833; follow-up items 13 of 15 right (13 in every frozen run);
+expected declines 13 of 16 (12-13); answers with a chart 29 of 34 right (29-31). One run cannot show
+a difference of the size the changes could make, so the run shows no regression, not an
+improvement. Across both sets, 13 declines now offer a table (12 on the test items, 1 held-out). About half are
+close measures (murders against violent crimes; deaths before the first birthday against the
+infant mortality rate; jobless persons against the unemployment rate; a State crime rate against
+the national rates); the rest are loose (the water table or tomorrow's rain against rainfall
+history, wages against the unemployment rate, hospital beds against NFHS indicators). The reply
+says the measures differ in each case, so no answer is replaced, but the rule for offering a table
+should be made stricter (only the same measure at another place, period or level, or a measure
+that contains the asked one) and checked on development items.
+
+### 9.5 Response to the final project review
+
+The final review (December 2026) found that the application does what it is meant to do and asked
+for two improvements and named five remaining gaps. The changes are on the branch
+`feature/m6-feedback-backlog`, after the evaluated code freeze (`CHANGELOG.md`, "Unreleased").
+
+| # | Review point | Response | Evidence |
+| --- | --- | --- | --- |
+| 1 | Conversations limited to two turns; increase to five | The memory kept five turns and the intent model saw them, but descriptions and explanations were given only the last two. The window is now one setting (`limits.history_turns: 5`, `configs/agent.yaml`) used for memory, intent, descriptions and explanations; the page numbers the turns and says how many are used | `tests/test_review_feedback.py` (a sixth turn sees the five before it) |
+| 2 | Clickable domain tags with what each domain holds | Tags Labour, Agriculture, Rainfall, Prices and Economy, Health and Crime at the top of the page; each opens the tables of the domain with their measures and units, the attributes that split them (crop, season, sector ...), the periods covered and the places at each level, plus example questions. The description is built by code from the published tables (`tools/domain_guide.py`, `GET /api/domains`, `configs/domains.yaml`), so it always matches the data | `docs/figures/m6/09_domain_tags.png`; tests: all 14 tables are under a tag |
+| 3 | Evaluated (Kev) and deployed (Jev) configurations differ | Stated in Sections 8.1 and 9.2 with the component-level evidence (domain decision: equal on human labels, Jev slightly better inside the agent and on hard messages); the end-to-end accuracy of the deployed configuration is stated as not measured | Sections 6.3, 8.1 |
+| 4 | One VM without redundancy | Containers restart on failure; the API now has a Docker health check that covers the warm-up; recovery is a restart or a redeployment of a commit, with the local stack as fallback. Redundancy (a second VM or a managed instance group) remains future work | `docker-compose.yml`, `deployment/README.md` Sections 6 and 10 |
+| 5 | Conversation state and rate limits in memory | Conversation memory and the run log were already SQLite files on the API's volume (kept across restarts); the rate-limit and daily-cap counters, which lived in process memory, are now in a SQLite file too, shared by every API worker on the VM and kept across restarts. A database shared across machines remains future work | `app/api/limits.py`; tests: two workers share one count, a restart keeps it |
+| 6 | Monitoring of failures, response times and model usage | `GET /api/metrics?hours=N` summarises the run log: outcomes and failure causes, deadline hits, turn and first-event latency (p50, p95), model calls, tokens and cost, routing backends, and which objective thresholds the window breaks; `deployment/check_health.sh` checks liveness and these thresholds from cron and writes OK or ALERT lines to the system log | `src/analyst/monitoring.py`; tests |
+| 7 | Unfamiliar data and questions; plan errors with valid SQL | Stated as a limitation (Section 9.2); future work 1 (plan verification) and 8 (a blind test set and refreshed tables) | Section 9.3 |
 
 
 ## 10. References

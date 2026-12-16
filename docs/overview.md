@@ -64,8 +64,8 @@ Detail: [`technical_doc.md`](technical_doc.md), Sections 3, 6 and 8; design reco
 
 | Component | What it is | Where it runs |
 | --- | --- | --- |
-| Web interface (`app/ui`) | Question box, streamed stages, answer, evidence and provenance panel, chart, badge | Docker Compose stack on one Google Compute Engine VM, behind Caddy (HTTPS) |
-| API and agent (`app/api`) | FastAPI service: `POST /ask`, `POST /stream`, `GET /status`; runs the agent graph | Same VM |
+| Web interface (`app/ui`) | Domain tags with what each domain holds, question box, streamed stages, answer, evidence and provenance panel, chart, badge; five-turn conversations | Docker Compose stack on one Google Compute Engine VM, behind Caddy (HTTPS) |
+| API and agent (`app/api`) | FastAPI service: `POST /api/ask`, `POST /api/stream`, `GET /api/status`, `GET /api/domains` (domain tags), `GET /api/metrics` (operational metrics); runs the agent graph | Same VM |
 | Data | 14 versioned Parquet tables and the catalogue, mounted read-only | Same VM |
 | Postgres with pgvector | Catalogue search and retrieval store | Same VM |
 | Hosted LLM | Gemini on Vertex AI, reached through the VM's service account | Google Cloud |

@@ -278,6 +278,13 @@ check (`data/eval/validation/alignment_test_t1.csv`): 35 items aligned, one gold
 (e2e-413, domain `other` for literacy, M1/M6) and one rule gap (RG-7, rule E9c above, which sets
 the single option of e2e-428 and e2e-432).
 
+Milestone 6 (December 2026) added two sets, described in the final report (Section 7.1):
+
+| File | Items | Ids | Use | Validated |
+| --- | --- | --- | --- | --- |
+| `e2e_dev_m6.v1.jsonl` | 42 | `e2e-501` to `e2e-542` | Development: one group per failure class named in the Milestone 5 review (abbreviations, regions, place mappings, missing period or group) | No (`validated: false`; runs need `--allow-unvalidated`) |
+| `e2e_heldout_m6_t3.v1.jsonl` | 39 | `e2e-701` to `e2e-739` | Held-out evaluation of the final version, written on 9 December 2026 after the fixes and sealed by its SHA-256 before the code freeze; held out, not blind | Yes (`validated_by` on each item) |
+
 
 T1 reviews every item against the publisher's table or the source page, and in particular the
 judgement items below, then sets `validated` to `true`. T4's harness re-executes the gold SQL and

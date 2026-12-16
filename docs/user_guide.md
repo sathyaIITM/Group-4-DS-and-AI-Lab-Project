@@ -27,6 +27,22 @@ once.
 
 ![The question box](figures/m6/01_question.png)
 
+## Seeing what data is available
+
+The row of tags under the title (Labour, Agriculture, Rainfall, Prices and Economy, Health,
+Crime) shows what the app can answer. Click a tag to see, for each table in that domain:
+
+- the **measures** and their **units** (for example "Production of the crop (tonnes)");
+- what the values are **split by** (crop and season, rural and urban, item group);
+- the **time period** covered (for example 1997-98 to 2015-16, 19 crop years);
+- the **places** and the level of detail (All India, 36 States and UTs, 646 districts);
+- the source, the main caveats, and example questions you can click.
+
+Click the tag again to close it. A link can open a tag directly, for example
+`https://35.200.220.121.sslip.io/#domain=agriculture`.
+
+![Domain tags, with Agriculture open](figures/m6/09_domain_tags.png)
+
 ## Asking a question
 
 Type a question in the box and press Enter, or click one of the example questions. Good
@@ -42,8 +58,11 @@ writing the query, checking the numbers). Most answers arrive within 20 seconds.
 
 ![Steps shown while the answer is prepared](figures/m6/02_stages.png)
 
-You can ask a follow-up in the same conversation, for example "And in Bihar?" after a question
-about Kerala. Click **New conversation** to start afresh.
+You can ask follow-ups in the same conversation, for example "And in Bihar?" after a question
+about Kerala, then "What about 2019?", "Show it as a chart" or "Go back to the rainfall question".
+The app keeps the last five turns of a conversation, and the panel **This conversation** numbers
+the turns and says how many are used. A conversation can go on longer; turns older than the last
+five are no longer used for follow-ups. Click **New conversation** to start afresh.
 
 ## Reading the answer
 
@@ -60,8 +79,9 @@ about Kerala. Click **New conversation** to start afresh.
   | Not verified | At least one check did not pass; treat the answer with care and look at the evidence |
 
   The badge reports checks, not a guarantee. It never shows a percentage.
-- **The chart** appears when a chart helps (a trend over time, a comparison across States). The
-  line under it says why that kind of chart was chosen.
+- **The chart** appears when a chart helps: a line for values over time (also when you compare
+  one place across several years), bars for a comparison across States or categories. The line
+  under it says why that kind of chart was chosen.
 
 ## The evidence and provenance report
 
@@ -96,8 +116,10 @@ male, female or all persons. Click an option, or type your own reply.
 ## When the app cannot answer
 
 - **Not in the data**: the tables do not hold the measure, place or period you asked for. The
-  reply says what is missing and may point to related tables. Your request is recorded as a data
-  request.
+  reply says what is missing and may point to related tables. When a table holds a close but
+  different measure (you asked for an employment rate; the app holds the unemployment rate), the
+  reply says that the two differ and asks whether to show it instead: answer "yes" to see it. Your
+  request is recorded as a data request.
 
   ![A decline](figures/m6/06_decline.png)
 - **No answer given**: the app found data but could not confirm the figure (for example the query

@@ -91,6 +91,7 @@ and calibrated on development items only:
   units (bales of 170 and 180 kg, quintals, tonnes), and recomputes changes and shares from the
   result;
 - a claim and intent check of superlatives, directions, comparisons, places and periods;
-- a confidence badge whose levels are set by rules. Its probabilities, fitted on development runs,
-  were not calibrated on held-out runs (ECE 0.13-0.14), so the interface shows the badge as a
-  label with its reasons and no probability (Section 7).
+- a confidence badge whose levels are set by rules. Its probabilities are fitted on development
+  runs and evaluated on the test and held-out runs (ECE 0.067 and 0.033; the Milestone 5 badge had
+  0.13-0.14). The top level is over-confident on the test set, so the interface shows the badge as
+  a label with its reasons and no probability (Section 7.6).

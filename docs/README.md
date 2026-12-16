@@ -9,7 +9,7 @@
 | M3 Model architecture and end-to-end pipeline (5 November 2026) | [Milestone3_Report.md](milestones/Milestone3_Report.md) | [Milestone3_TA_Presentation.pptx](milestones/Milestone3_TA_Presentation.pptx) |
 | M4 Model training, configuration and evaluation (19 November 2026) | [Milestone4_Report.md](milestones/Milestone4_Report.md) | [Milestone4_TA_Presentation.pptx](milestones/Milestone4_TA_Presentation.pptx) |
 | M5 Evaluation and analysis of results (26 November 2026) | [Milestone5_Report.md](milestones/Milestone5_Report.md) | [Milestone5_TA_Presentation.pptx](milestones/Milestone5_TA_Presentation.pptx) |
-| M6 Deployment and documentation; final project report (10 December 2026) | [Final_Project_Report.md](milestones/Final_Project_Report.md), [Final_Project_Report.pdf](milestones/Final_Project_Report.pdf) | |
+| M6 Deployment and documentation; final project report (10 December 2026) | [Final_Project_Report.md](milestones/Final_Project_Report.md), [Final_Project_Report.pdf](milestones/Final_Project_Report.pdf) | [Milestone6_TA_Presentation.pptx](milestones/Milestone6_TA_Presentation.pptx) |
 
 Figures used by the reports are in [milestones/figures/](milestones/figures/).
 
@@ -29,7 +29,7 @@ Figures used by the reports are in [milestones/figures/](milestones/figures/).
 
 | Document | Content |
 | --- | --- |
-| [agent_graph.md](specs/agent_graph.md) | Design contract of the agent: nodes, edges, state, limits, outcome causes and guardrails |
+| [agent_graph.md](specs/agent_graph.md) | Design contract of the agent (version 0.3, 5 November 2026): nodes, edges, state, limits, outcome causes and guardrails; where the built system differs, [technical_doc.md](technical_doc.md) describes it |
 | [agent_runtime_notes.md](specs/agent_runtime_notes.md) | Notes on the built agent: contracts, graph paths and counters |
 | [data_contract_v1.md](specs/data_contract_v1.md) | Data contract 1.1: the fixed shape of every published table |
 | [candidate_tables.md](specs/candidate_tables.md) | Source record of the catalogue tables and of the tables deferred |
@@ -37,6 +37,8 @@ Figures used by the reports are in [milestones/figures/](milestones/figures/).
 | [labelling_guide_v1.md](specs/labelling_guide_v1.md) | Labelling rules for the routing decisions (tool selection and domain) |
 | [kev_training_protocol.md](specs/kev_training_protocol.md) | Kev-0.8B training protocol: runs, selection rule, records and review findings |
 | [laya_feasibility_plan.md](specs/laya_feasibility_plan.md) | Plan for the Laya comparison |
+| [kev_laya_parity_protocol.md](specs/kev_laya_parity_protocol.md) | Matched fine-tuning protocol for the Kev and Laya comparison |
+| [reference_check.md](specs/reference_check.md) | Checks of the reference files for place resolution (abbreviations, regions, aliases), written by `scripts/check_reference.py` |
 | [run_log_v1.md](specs/run_log_v1.md), [run_bundle_v1.md](specs/run_bundle_v1.md) | Run log schema and exported run bundles |
 
 ## Internal reports
