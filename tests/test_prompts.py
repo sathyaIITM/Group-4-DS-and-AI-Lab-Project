@@ -11,6 +11,7 @@ EXPECTED = {
     "intent", "sql", "sql_repair", "narrate", "clarify", "route", "decline", "describe",
     "reflect",  # GEPA reflection for the v3 prompt optimisation (Milestone 5)
     "intent_gepa",  # intent prompt chosen by GEPA, pinned for v3 and v4 (configs/model.yaml)
+    "judge",  # LLM judge on the human rating scales (evaluation only, after Milestone 6)
 }  # fmt: skip
 
 
@@ -28,6 +29,7 @@ def test_every_v1_prompt_loads(registry: PromptRegistry) -> None:
     assert registry.get("sql").version == 3  # place filters by level, implausible values
     assert registry.get("narrate").version == 2  # unit once; a long series in one claim
     assert registry.get("clarify").version == 3  # names the missing detail
+    assert registry.get("decline").version == 2  # offers the closest table (after Milestone 6)
     for prompt in registry:
         # an optimised variant keeps its base purpose under its own id (intent_gepa: intent)
         assert prompt.id == prompt.purpose or prompt.id.startswith(f"{prompt.purpose}_")
