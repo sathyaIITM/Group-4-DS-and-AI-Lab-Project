@@ -339,11 +339,21 @@ def describe_from_metadata(state: AnalystState) -> dict[str, Any]:
 
 def search_catalog_entries(state: AnalystState) -> dict[str, Any]:
     """List the catalogue tables that best match the question."""
-    results = search_listing(_catalogue(), state.question, limit=5)
+    catalogue = _catalogue()
+    results = search_listing(catalogue, state.question, limit=5)
     if results:
-        text = "Catalogue matches: " + "; ".join(f"{r['name']} ({r['topic']})" for r in results)
+        # A short description of each table, its id kept in brackets for the evidence trail
+        # (22 Dec: bare table ids were hard to read).
+        lines = [f"- {r['topic'].capitalize()}: {r['summary']} [{r['name']}]" for r in results]
+        heading = "One table matches:" if len(results) == 1 else "These tables match:"
+        text = "\n".join([heading, *lines])
     else:
-        text = "No table in the current catalogue matches the request."
+        topics = sorted({t.topic for t in catalogue.real_tables() if t.topic})
+        text = (
+            "No table in the current catalogue covers that. The catalogue holds "
+            + ", ".join(topics)
+            + "."
+        )
     return {
         "response_text": text,
         "outcome": "searched",

@@ -349,3 +349,61 @@ def test_queries_that_keep_missing_values_pass(sql: str) -> None:
     check_missing_values_kept(
         "SELECT * FROM obs_demo WHERE value IS NOT NULL AND quality_flag <> 'implausible'", ranking
     )
+
+
+@pytest.mark.parametrize(
+    "mention",
+    [
+        "2026-10-29",
+        "29/10/2026",
+        "29-10-2026",
+        "29 October 2026",
+        "29th Oct 2026",
+        "October 29, 2026",
+        "Oct 29 2026",
+    ],
+)
+def test_a_date_on_a_daily_table_is_resolved_not_asked(mention: str) -> None:
+    """22 Dec: "modal price of onion at APMC Pune on 2026-10-29" asked which period, with the
+    date itself as the only option, and asked again after the user picked it."""
+    from analyst.tools.periods import resolve_period
+
+    resolution = resolve_period(mention, "mandi", CATALOGUE)
+    assert resolution.status == "resolved" and resolution.window is not None
+    assert resolution.window.type == "date" and resolution.window.label == "2026-10-29"
+    assert resolution.window.start == resolution.window.end
+
+
+def test_a_day_first_date_that_could_swap_states_the_reading() -> None:
+    from analyst.tools.periods import calendar_date, resolve_period
+
+    resolution = resolve_period("03/10/2026", "mandi", CATALOGUE)
+    assert resolution.window is not None and resolution.window.label == "2026-10-03"
+    assert resolution.assumption is not None and resolution.assumption.code == "DATE_DMY"
+    assert calendar_date("31/02/2026") is None and calendar_date("2026-13-01") is None
+    assert calendar_date("2026") is None and calendar_date("October 2026") is None
+
+
+def test_a_date_is_not_read_on_a_table_without_days() -> None:
+    from analyst.tools.periods import resolve_period
+
+    assert resolve_period("2026-10-29", "rain", CATALOGUE).status == "unresolved"
+
+
+def test_the_mandi_date_question_and_its_reply_plan_without_a_question(tmp_path: Path) -> None:
+    intent = _intent(
+        indicator_ids=["modal_price"],
+        place_mentions=["APMC Azadpur"],
+        period_mentions=["2026-10-29"],
+        categories={"commodity_name": ["Onion"]},
+    )
+    plan = resolve_plan(
+        intent,
+        dataset=MANDI,
+        indicators=[{"indicator_id": "modal_price", "label": "Modal price", "unit": "INR"}],
+        db=_mandi_db(tmp_path),
+        refs={},
+        catalogue=CATALOGUE,
+    )
+    assert not [u for u in plan.unresolved if u.slot == "period"]
+    assert [p.label for p in plan.periods] == ["2026-10-29"]
