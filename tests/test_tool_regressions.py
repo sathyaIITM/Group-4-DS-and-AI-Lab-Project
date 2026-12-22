@@ -829,3 +829,59 @@ def test_a_period_clarification_is_dropped_when_a_period_rule_applies(tmp_path: 
     )
     plan = nodes["resolve_places_periods_units"](AnalystState(intent=event))["plan"]
     assert [u.slot for u in plan.unresolved] == ["period"]
+
+
+def test_a_mean_over_one_value_per_place_is_the_mean_across_the_places() -> None:
+    """22 Dec: "average unemployment across the North Eastern States in 2021-22" gave each
+    state's own value as its "mean" and no average."""
+    rows: list[list[object]] = [
+        ["Assam", "2021-22", 3.9],
+        ["Manipur", "2021-22", 9.0],
+        ["Sikkim", "2021-22", 1.6],
+    ]
+    (derived,) = _derive(
+        [DerivationRequest(op="mean", args={})], rows, ["Assam", "Manipur", "Sikkim"]
+    )
+    assert derived.status == "ok" and abs(float(derived.output) - 14.5 / 3) < 1e-9
+    assert [i.row for i in derived.inputs] == [0, 1, 2] and derived.note is None
+
+
+def test_a_mean_over_several_values_per_place_stays_per_place() -> None:
+    rows: list[list[object]] = [
+        ["Kerala", "2017-18", 10.0],
+        ["Kerala", "2021-22", 8.0],
+        ["Bihar", "2017-18", 5.0],
+        ["Bihar", "2021-22", 6.0],
+    ]
+    derived = _derive([DerivationRequest(op="mean", args={})], rows, ["Kerala", "Bihar"])
+    assert [(d.note, d.output) for d in derived] == [
+        ("Kerala", Decimal("9.0")),
+        ("Bihar", Decimal("5.5")),
+    ]
+
+
+def test_an_average_asked_across_places_adds_a_mean() -> None:
+    from analyst.agents.tool_nodes import _average_across_places
+
+    plan = stub_plan("demo").model_copy(
+        update={"places": [_place(p) for p in ("Assam", "Manipur")], "derivations": []}
+    )
+    for question in (
+        "What was the average unemployment rate across the North Eastern States in 2021-22?",
+        "I asked for their average",
+    ):
+        added = _average_across_places(plan, question)
+        assert [d.op for d in added.derivations] == ["mean"]
+        assert added.assumptions[-1].code == "MEAN_OF_PLACES"
+    for question in (
+        "Unemployment rate in Assam and Manipur in 2021-22",
+        "Is Assam above the national average?",
+        "What does ps+ss mean for Assam and Manipur?",
+    ):
+        assert _average_across_places(plan, question) is plan
+    one = plan.model_copy(update={"places": [_place("Assam")]})
+    assert _average_across_places(one, "average unemployment in Assam") is one
+    every = plan.model_copy(update={"places": [], "all_places_level": "state"})
+    assert [
+        d.op for d in _average_across_places(every, "average across all states").derivations
+    ] == ["mean"]

@@ -303,3 +303,28 @@ def test_the_vm_token_comes_from_the_metadata_server(monkeypatch: pytest.MonkeyP
     assert llm.gcloud_token() == "vm-token"
     assert seen == ["Google"]
     llm.clear_token()
+
+
+def test_a_search_lists_no_table_for_a_topic_the_catalogue_lacks() -> None:
+    """22 Dec: "Do you have anything on road accidents?" listed rainfall, crime and CPI tables
+    because words like "you", "have" and "on" were counted as matches."""
+    from analyst.agents.control_nodes import search_catalog_entries
+    from analyst.agents.state import AnalystState
+
+    text = search_catalog_entries(AnalystState(question="Do you have anything on road accidents?"))[
+        "response_text"
+    ]
+    assert text.startswith("No table in the current catalogue covers that.")
+    assert "unemployment" in text and "[" not in text
+
+
+def test_a_search_describes_each_table_and_keeps_its_id() -> None:
+    from analyst.agents.control_nodes import search_catalog_entries
+    from analyst.agents.state import AnalystState
+
+    text = search_catalog_entries(AnalystState(question="any unemployment data?"))["response_text"]
+    first, line = text.split("\n")[:2]
+    assert first == "One table matches:"
+    assert line.startswith("- Unemployment: PLFS unemployment rate")
+    assert line.endswith("[plfs_state_ur_usual_status]")
+    assert line.count("2017-18") == 1  # years given once

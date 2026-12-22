@@ -19,6 +19,7 @@ from analyst.contracts import (
     Assumption,
     CellRef,
     ConfidenceResult,
+    DerivationRequest,
     DerivedValue,
     InterpretationPlan,
     NumberCheck,
@@ -197,6 +198,14 @@ def _derive_one(
         groups.setdefault(key, []).append(index)
     if not groups:
         groups[None] = []
+    if (
+        op in {"mean", "weighted_mean"}
+        and len(groups) > 1
+        and all(len(rows) == 1 for rows in groups.values())
+    ):
+        # One value per place: the mean is across the places ("average unemployment rate across
+        # the North Eastern States"), not each place's mean of its own single value (22 Dec).
+        groups = {None: [index for rows in groups.values() for index in rows]}
 
     def failed(status: str, note: str, place: str | None = None) -> DerivedValue:
         """Return a derived value that failed with a status and note."""
@@ -511,6 +520,35 @@ def _period_options(
         for slot in plan.unresolved
     ]
     return plan.model_copy(update={"unresolved": slots}) if slots != plan.unresolved else plan
+
+
+# "average" or "mean" as a calculation; "long-period average" (a rainfall normal) and "the
+# national average" (a comparison) name something else, and "what does X mean" is a verb.
+_AVERAGE_WORDS = re.compile(r"(?i)\b(?:average|avg)\b|\bthe mean\b|\bmean (?:of|value|rate)\b")
+_NOT_AN_AVERAGE = re.compile(r"(?i)long[- ]period average|national average")
+
+
+def _average_across_places(plan: InterpretationPlan, question: str) -> InterpretationPlan:
+    """An average asked across several places is computed, not left to the narration (22 Dec:
+    "average unemployment across the North Eastern States in 2021-22" and the follow-up "I
+    asked for their average" listed the eight states). The mean is the simple mean of the
+    place values, stated, because a regional rate weighted by population is not published."""
+    places = len(plan.places)
+    if (
+        (places < 2 and not plan.all_places_level)
+        or any(d.op in {"mean", "weighted_mean"} for d in plan.derivations)
+        or not _AVERAGE_WORDS.search(question)
+        or _NOT_AN_AVERAGE.search(question)
+    ):
+        return plan
+    counted = f"{places} " if places >= 2 else ""
+    text = f"Average is the simple mean of the {counted}place values, not weighted by population."
+    return plan.model_copy(
+        update={
+            "derivations": [*plan.derivations, DerivationRequest(op="mean", args={})],
+            "assumptions": [*plan.assumptions, Assumption(code="MEAN_OF_PLACES", text=text)],
+        }
+    )
 
 
 def _other_year_convention(
@@ -1032,6 +1070,7 @@ def make_tool_nodes(deps: ToolNodeDependencies) -> dict[str, NodeFn]:
                 )
         if state.prior_plan is not None:
             plan = inherit_from_prior(plan, intent, state.prior_plan, table)
+        plan = _average_across_places(plan, state.question)
         plan = _period_options(plan, intent, table, deps)
         plan = _other_year_convention(plan, state.question, table)
         plan = _missing_measure_category(plan, intent, table)

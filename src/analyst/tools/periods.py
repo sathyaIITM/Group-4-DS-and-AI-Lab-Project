@@ -233,6 +233,46 @@ def overlapping_july_june_years(convention: tuple[str, int]) -> list[str]:
     return [f"{year}-{(year + 1) % 100:02d}" for year in (first - 1, first)]
 
 
+def _month_number(token: str) -> int | None:
+    """1-12 for a month name or its abbreviation ("October", "Oct", "Sept"); None otherwise."""
+    word = token.casefold().rstrip(".")
+    word = "sep" if word == "sept" else word
+    for index in range(1, 13):
+        if word in {calendar.month_name[index].casefold(), calendar.month_abbr[index].casefold()}:
+            return index
+    return None
+
+
+def calendar_date(text: str) -> tuple[date, Assumption | None] | None:
+    """A single day written as "2026-10-29", "29/10/2026", "29 October 2026", "29th Oct 2026"
+    or "October 29, 2026"; None for anything else or an impossible date. A numeric day-first
+    date is read the Indian way (day, month, year), stated when the two could swap."""
+    text = text.strip()
+    iso = re.fullmatch(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", text)
+    day_first = re.fullmatch(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})", text)
+    worded = re.fullmatch(r"(?i)(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+\.?),?\s+(\d{4})", text)
+    month_first = re.fullmatch(r"(?i)([A-Za-z]+\.?)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})", text)
+    assumption = None
+    if iso:
+        year, month, day = (int(g) for g in iso.groups())
+    elif day_first:
+        day, month, year = (int(g) for g in day_first.groups())
+        if day <= 12 and day != month:
+            assumption = Assumption(
+                code="DATE_DMY", text=f"{text} read as day {day}, month {month}, {year}."
+            )
+    elif worded and (number := _month_number(worded.group(2))) is not None:
+        day, month, year = int(worded.group(1)), number, int(worded.group(3))
+    elif month_first and (number := _month_number(month_first.group(1))) is not None:
+        day, month, year = int(month_first.group(2)), number, int(month_first.group(3))
+    else:
+        return None
+    try:
+        return date(year, month, day), assumption
+    except ValueError:
+        return None
+
+
 def resolve_period(
     mention: str,
     dataset_id: str,
@@ -321,6 +361,18 @@ def resolve_period(
             status="resolved",
             window=window,
             assumption=Assumption(code="D5", text="Monsoon interpreted as June-September (JJAS)."),
+        )
+
+    if "date" in types and (day := calendar_date(text)) is not None:
+        # A day on a daily table ("2026-10-29" on the mandi table): it had no rule, so the date
+        # was asked back with itself as the only option, and the reply was asked again (22 Dec).
+        picked, assumption = day
+        return PeriodResolution(
+            status="resolved",
+            window=PeriodWindow(
+                requested=text, type="date", label=picked.isoformat(), start=picked, end=picked
+            ),
+            assumption=assumption,
         )
 
     numeric = re.fullmatch(r"(\d{4})[-/.](\d{1,2})|(\d{1,2})[-/.](\d{4})", text)
