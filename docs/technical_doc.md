@@ -658,7 +658,7 @@ items handled as expected, 10 of 10 write or administrative statements rejected 
 and 0 of 452 evaluation questions stopped (no false positives).
 
 **Abuse and cost limits** (`app/api/limits.py`): at most `RATE_LIMIT_PER_MIN` questions (default
-10) per client address in any 60 seconds, and at most `DAILY_QUESTION_CAP` questions (default 300)
+10) per client address in any 60 seconds, and at most `DAILY_QUESTION_CAP` questions (default 600)
 per day for the whole service (reset at midnight IST); both answer HTTP 429 with a plain message
 (and `Retry-After` for the rate limit). An optional `ACCESS_CODE` requires the `X-Access-Code`
 header (HTTP 401 otherwise). Questions longer than 2,000 characters are rejected with HTTP 422.

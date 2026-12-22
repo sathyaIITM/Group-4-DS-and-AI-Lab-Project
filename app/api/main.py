@@ -41,7 +41,8 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
@@ -94,7 +95,15 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(title="India analyst agent", version=__version__, lifespan=lifespan)
+# The documentation pages are served below at /docs and /redoc (and under /api). They load the
+# schema by a relative URL, so the page also works behind Caddy, which strips the /api prefix.
+app = FastAPI(
+    title="India analyst agent",
+    version=__version__,
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+)
 api = APIRouter()
 
 _nodes: dict[str, NodeFn] | None = None
@@ -389,6 +398,24 @@ async def conversation(conversation_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="conversation id too long")
     saved = await asyncio.to_thread(ConversationMemory().get, conversation_id)
     return {"conversation_id": conversation_id, "history": saved.get("history", [])}
+
+
+@api.get("/docs", include_in_schema=False)
+async def swagger_ui() -> HTMLResponse:
+    """Swagger UI for the API."""
+    return get_swagger_ui_html(openapi_url="openapi.json", title=f"{app.title} - Swagger UI")
+
+
+@api.get("/redoc", include_in_schema=False)
+async def redoc() -> HTMLResponse:
+    """ReDoc for the API."""
+    return get_redoc_html(openapi_url="openapi.json", title=f"{app.title} - ReDoc")
+
+
+@app.get("/api/openapi.json", include_in_schema=False)
+async def openapi_under_api() -> JSONResponse:
+    """The OpenAPI schema under /api, for the documentation pages opened at /api/docs locally."""
+    return JSONResponse(app.openapi())
 
 
 app.include_router(api)
