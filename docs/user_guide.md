@@ -150,7 +150,7 @@ To keep the public demonstration affordable and fair, the app accepts:
 
 - at most 2,000 characters per question;
 - at most 10 questions a minute from one computer;
-- at most 300 questions a day in total (the count resets at midnight, Indian time).
+- at most 600 questions a day in total (the count resets at midnight, Indian time).
 
 The team may change these numbers; the current values are shown at `/api/status`.
 

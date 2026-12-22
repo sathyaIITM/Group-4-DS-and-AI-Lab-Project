@@ -56,7 +56,7 @@ services:
       VERTEX_TOKEN_SOURCE: ${VERTEX_TOKEN_SOURCE:-metadata}
       # Abuse and cost limits (app/api/limits.py).
       RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:-10}
-      DAILY_QUESTION_CAP: ${DAILY_QUESTION_CAP:-300}
+      DAILY_QUESTION_CAP: ${DAILY_QUESTION_CAP:-600}
       ACCESS_CODE: ${ACCESS_CODE:-}
       # Rate-limit and daily-cap counters in SQLite on the outputs volume: shared by every API
       # worker and kept across restarts ("memory" keeps them in one process).

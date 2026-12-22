@@ -62,12 +62,12 @@ class Limiter:
 
     @classmethod
     def from_env(cls) -> Limiter:
-        """Limits from `RATE_LIMIT_PER_MIN` (10), `DAILY_QUESTION_CAP` (300), `ACCESS_CODE`;
+        """Limits from `RATE_LIMIT_PER_MIN` (10), `DAILY_QUESTION_CAP` (600), `ACCESS_CODE`;
         counters in `LIMITS_STORE` (a SQLite path, or `memory`)."""
         store = os.environ.get("LIMITS_STORE", "outputs/runs/limits.sqlite").strip()
         return cls(
             per_minute=_int_env("RATE_LIMIT_PER_MIN", 10),
-            daily_cap=_int_env("DAILY_QUESTION_CAP", 300),
+            daily_cap=_int_env("DAILY_QUESTION_CAP", 600),
             access_code=os.environ.get("ACCESS_CODE", ""),
             store=None if store in {"", "memory"} else store,
         )

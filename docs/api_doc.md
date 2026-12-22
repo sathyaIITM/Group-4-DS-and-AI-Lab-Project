@@ -118,7 +118,7 @@ data: {"node": "retrieve_catalogue_candidates", "detail": {"count": 4, "method":
   "jev_configured": false,
   "uptime_s": 9,
   "requests_today": 1,
-  "daily_cap": 300,
+  "daily_cap": 600,
   "rate_limit_per_min": 10,
   "access_code_required": false,
   "retrieval": "hybrid"
@@ -170,7 +170,7 @@ data: {"node": "retrieve_catalogue_candidates", "detail": {"count": 4, "method":
 | 401 | `ACCESS_CODE` is set and the `X-Access-Code` header is missing or wrong | `{"detail": "This demo needs an access code. ..."}` |
 | 422 | The body is not valid: empty question, more than 2,000 characters, or `conversation_id` longer than 64 | FastAPI validation detail |
 | 429 | More than `RATE_LIMIT_PER_MIN` (default 10) questions from one client address in 60 seconds; a `Retry-After` header gives the wait in seconds | `{"detail": "Too many questions: at most 10 a minute. ..."}` |
-| 429 | The service has accepted `DAILY_QUESTION_CAP` (default 300) questions today; the count resets at midnight IST | `{"detail": "The daily limit of 300 questions has been reached. ..."}` |
+| 429 | The service has accepted `DAILY_QUESTION_CAP` (default 600) questions today; the count resets at midnight IST | `{"detail": "The daily limit of 600 questions has been reached. ..."}` |
 
 Requests that pass these checks but are screened out by the guardrails return status 200 with
 `"outcome": "out_of_scope"` and a fixed `text` (prompt injection, requests to change data,
